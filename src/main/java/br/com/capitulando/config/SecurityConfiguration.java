@@ -39,20 +39,24 @@ public class SecurityConfiguration {
                                 .cors(Customizer.withDefaults())
                                 .sessionManagement(session -> session
                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                
                                 .authorizeHttpRequests(authorize -> authorize
-                                                .requestMatchers(
-                                                                "/auth/register",
-                                                                "/auth/verify-email",
-                                                                "/auth/resend-verification",
-                                                                "/auth/login",
-                                                                "/auth/forgot-password",
-                                                                "/auth/reset-password",
-                                                                "/error")
-                                                .permitAll()
-                                                .requestMatchers("/auth/me")
-                                                .authenticated()
-                                                .anyRequest()
-                                                .authenticated())
+                                .requestMatchers(
+                                        "/auth/register",
+                                        "/auth/verify-email",
+                                        "/auth/resend-verification",
+                                        "/auth/login",
+                                        "/auth/forgot-password",
+                                        "/auth/reset-password",
+                                        "/actuator/health",
+                                        "/actuator/health/**",
+                                        "/error"
+                                )
+                                .permitAll()
+                                .requestMatchers("/auth/me")
+                                .authenticated()
+                                .anyRequest()
+                                .authenticated())
                                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()));
                 return http.build();
         }
