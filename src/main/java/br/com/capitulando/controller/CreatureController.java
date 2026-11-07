@@ -58,11 +58,11 @@ public class CreatureController {
         public ResponseEntity<Creature> update(
                         @PathVariable UUID id,
                         @AuthenticationPrincipal Jwt jwt,
-                        @jakarta.validation.Valid @RequestBody Creature creature) {
+                        @jakarta.validation.Valid @RequestBody br.com.capitulando.dto.CreatureUpdateRequest creature) {
                 Creature updatedCreature = creatureService.update(
                                 id,
                                 authenticatedProfileId(jwt),
-                                creature);
+                                creature, creature.isRaceProvided());
 
                 return ResponseEntity.ok(updatedCreature);
         }

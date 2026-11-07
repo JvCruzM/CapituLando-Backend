@@ -93,6 +93,15 @@ public class WorldService {
                         throw bad("O vínculo deve pertencer à mesma história.");
                     if (id != null && reference.equals(id))
                         throw bad("Um registro não pode ser seu próprio vínculo.");
+                    if (entity instanceof Location && field.getName().equals("parentLocation")) {
+                        Set<UUID> ancestors = new HashSet<>();
+                        Location ancestor = (Location) target;
+                        while (ancestor != null) {
+                            if (!ancestors.add(ancestor.getId()) || ancestor.getId().equals(id))
+                                throw bad("Um local não pode pertencer a um de seus próprios sublocais.");
+                            ancestor = ancestor.getParentLocation();
+                        }
+                    }
                     field.set(entity, target);
                 } else
                     field.set(entity, value.isNull() ? null : mapper.treeToValue(value, field.getType()));
@@ -156,6 +165,7 @@ public class WorldService {
     }
 
     private Map<String, Object> response(Object entity) {
+        entity = org.hibernate.Hibernate.unproxy(entity);
         Map<String, Object> result = new LinkedHashMap<>();
         for (Field f : entity.getClass().getDeclaredFields()) {
             if (java.lang.reflect.Modifier.isStatic(f.getModifiers()))

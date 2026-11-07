@@ -59,11 +59,11 @@ public class CharacterController {
         public ResponseEntity<CharacterSaveResponse> update(
                         @PathVariable UUID id,
                         @AuthenticationPrincipal Jwt jwt,
-                        @jakarta.validation.Valid @RequestBody Character character) {
+                        @jakarta.validation.Valid @RequestBody br.com.capitulando.dto.CharacterUpdateRequest character) {
                 Character updatedCharacter = characterService.update(
                                 id,
                                 authenticatedProfileId(jwt),
-                                character);
+                                character, character.isRaceProvided());
 
                 return ResponseEntity.ok(toSaveResponse(updatedCharacter));
         }

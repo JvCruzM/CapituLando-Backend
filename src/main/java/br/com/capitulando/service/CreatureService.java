@@ -98,6 +98,10 @@ public class CreatureService {
             UUID id,
             UUID profileId,
             Creature creatureDetails) {
+        return update(id, profileId, creatureDetails, false);
+    }
+
+    public Creature update(UUID id, UUID profileId, Creature creatureDetails, boolean raceProvided) {
         Creature existingCreature = findById(id, profileId);
 
         Story targetStory = existingCreature.getStory();
@@ -114,7 +118,7 @@ public class CreatureService {
             targetStory = findOwnedStory(storyId, profileId);
         }
 
-        Race targetRace = existingCreature.getRace();
+        Race targetRace = raceProvided ? null : existingCreature.getRace();
 
         if (creatureDetails.getRace() != null) {
             UUID raceId = creatureDetails.getRace().getId();
@@ -130,10 +134,7 @@ public class CreatureService {
                     targetStory.getId(),
                     profileId);
         } else if (targetRace != null) {
-            targetRace = findOwnedRace(
-                    targetRace.getId(),
-                    targetStory.getId(),
-                    profileId);
+            targetRace = findOwnedRace(targetRace.getId(), targetStory.getId(), profileId);
         }
 
         existingCreature.setName(creatureDetails.getName());

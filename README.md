@@ -8,6 +8,8 @@ A interface está no repositório [CapituLando-Frontend](https://github.com/JvCr
 
 - Cadastro com confirmação de e-mail, login com JWT e recuperação de senha.
 - Gerenciamento de livros, capítulos, rascunhos, personagens e relacionamentos.
+- Enciclopédia de raças, criaturas, itens, locais, organizações e regras, com vínculos por livro.
+- Eventos ligados a capítulos e locais, participantes e membros de organizações.
 - Persistência de metas, ideias, universo, timeline, perfil e preferências.
 - Sincronização com controle de revisão para identificar conflitos entre sessões.
 - Exportação e restauração de backups, com isolamento dos dados por conta.

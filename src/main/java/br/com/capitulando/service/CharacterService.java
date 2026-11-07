@@ -80,6 +80,10 @@ public class CharacterService {
                         UUID id,
                         UUID profileId,
                         Character characterDetails) {
+                return update(id, profileId, characterDetails, false);
+        }
+
+        public Character update(UUID id, UUID profileId, Character characterDetails, boolean raceProvided) {
                 Character existingCharacter = findById(id, profileId);
 
                 Story targetStory = null;
@@ -101,14 +105,15 @@ public class CharacterService {
                                         || !relationshipRepository.findAllByTargetCharacter_Id(id).isEmpty())
                                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                                                 "Remova os relacionamentos antes de mover o personagem.");
-                        if (existingCharacter.getRace() != null && characterDetails.getRace() == null)
+                        if (existingCharacter.getRace() != null && characterDetails.getRace() == null && !raceProvided)
                                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                                                 "Escolha uma raça da história de destino.");
                 }
                 Story storyForRace = targetStory != null ? targetStory : existingCharacter.getStory();
-                if (characterDetails.getRace() != null) {
-                        existingCharacter.setRace(resolveRace(
-                                        characterDetails.getRace(), storyForRace.getId(), profileId));
+                if (characterDetails.getRace() != null || raceProvided) {
+                        existingCharacter.setRace(characterDetails.getRace() == null ? null
+                                        : resolveRace(
+                                                        characterDetails.getRace(), storyForRace.getId(), profileId));
                 }
 
                 existingCharacter.setName(characterDetails.getName());

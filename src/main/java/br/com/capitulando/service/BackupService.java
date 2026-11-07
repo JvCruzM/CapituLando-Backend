@@ -200,7 +200,8 @@ public class BackupService {
     private List<?> owned(Class<?> type, UUID owner) {
         String path = Set.of(Story.class, Goal.class, Idea.class).contains(type) ? "profile.id" : "story.profile.id";
         return em.createQuery("select e from " + type.getSimpleName() + " e where e." + path + " = :owner", type)
-                .setParameter("owner", owner).getResultList();
+                .setParameter("owner", owner).getResultList().stream()
+                .map(entity -> org.hibernate.Hibernate.unproxy(entity)).toList();
     }
 
     private void lock(UUID owner) {

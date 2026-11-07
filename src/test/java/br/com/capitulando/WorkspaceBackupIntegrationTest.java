@@ -23,144 +23,201 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class WorkspaceBackupIntegrationTest {
-    @Autowired
-    MockMvc mvc;
-    @Autowired
-    ObjectMapper mapper;
-    @Autowired
-    AccountService accounts;
-    @Autowired
-    UserRepository users;
-    @Autowired
-    JwtService jwt;
+        @Autowired
+        MockMvc mvc;
+        @Autowired
+        ObjectMapper mapper;
+        @Autowired
+        AccountService accounts;
+        @Autowired
+        UserRepository users;
+        @Autowired
+        JwtService jwt;
 
-    record Account(UUID id, String token) {
-    }
-
-    Account account() {
-        String name = "writer-" + UUID.randomUUID();
-        var result = accounts.register(new RegisterRequest(name, name + "@example.com", "Password123!"));
-        accounts.verifyEmail(result.verificationToken());
-        return new Account(result.userId(), jwt.generateAccessToken(users.findById(result.userId()).orElseThrow()));
-    }
-
-    JsonNode request(Account a, MockHttpServletRequestBuilder request, int status) throws Exception {
-        String body = mvc
-                .perform(Objects.requireNonNull(
-                        request.header("Authorization", "Bearer " + a.token()).contentType("application/json")))
-                .andExpect(status().is(status)).andReturn().getResponse().getContentAsString();
-        return body.isBlank() ? mapper.nullNode() : mapper.readTree(body);
-    }
-
-    String story(Account a) throws Exception {
-        return request(a, post("/stories").content("{\"title\":\"Livro\"}"), 201).get("id").asString();
-    }
-
-    @Test
-    void workspaceIsPrivateAndRejectsForeignStoriesAndStaleRevisions() throws Exception {
-        var a = account();
-        var b = account();
-        String id = story(a);
-        String value = "{\"revision\":0,\"value\":[{\"id\":\"idea\",\"projectId\":\"" + id
-                + "\",\"content\":\"Segredo\"}]}";
-        request(a, put("/workspace/ideas").content(value), 200);
-        assertEquals(0, request(b, get("/workspace"), 200).get("ideas").get("value").size());
-        request(b, put("/workspace/ideas").content(value), 400);
-        request(a, put("/workspace/ideas").content(value), 409);
-        request(a, put("/workspace/goals").content(
-                "{\"revision\":0,\"value\":[{\"id\":\"goal\",\"title\":\"Meta\",\"unit\":\"palavras\",\"current\":-1,\"target\":1}]}"),
-                400);
-        request(a, put("/workspace/unknown").content("{\"revision\":0,\"value\":{}}"), 400);
-    }
-
-    @Test
-    void backupRestoresContentWithNewIdsWithoutChangingAnotherAccount() throws Exception {
-        var a = account();
-        var b = account();
-        String id = story(a);
-        String untouched = story(b);
-        String first = request(a, post("/characters").content("{\"name\":\"Ana\",\"story\":{\"id\":\"" + id + "\"}}"),
-                201).get("id").asString();
-        String second = request(a, post("/characters").content("{\"name\":\"Bia\",\"story\":{\"id\":\"" + id + "\"}}"),
-                201).get("id").asString();
-        request(a, post("/stories/" + id + "/character-relationships").content("{\"sourceCharacterId\":\"" + first
-                + "\",\"targetCharacterId\":\"" + second + "\",\"type\":\"Amigas\"}"), 201);
-        request(a, post("/stories/" + id + "/chapters")
-                .content("{\"title\":\"Capítulo\",\"content\":\"<p><b>Texto</b></p>\"}"), 201);
-        request(a, put("/workspace/ideas").content(
-                "{\"revision\":0,\"value\":[{\"id\":\"idea\",\"projectId\":\"" + id + "\",\"content\":\"Ideia\"}]}"),
-                200);
-        String backup = request(a, get("/backup"), 200).toString();
-        assertFalse(backup.contains("passwordHash"));
-        assertFalse(backup.contains("verificationToken"));
-        request(a, post("/backup").content(Objects.requireNonNull(backup)), 204);
-        var stories = request(a, get("/stories"), 200);
-        assertEquals(1, stories.size());
-        String restored = stories.get(0).get("id").asString();
-        assertNotEquals(id, restored);
-        assertEquals(2, request(a, get("/characters"), 200).size());
-        assertEquals(1, request(a, get("/stories/" + restored + "/character-relationships"), 200).size());
-        assertEquals(restored,
-                request(a, get("/workspace"), 200).get("ideas").get("value").get(0).get("projectId").asString());
-        assertEquals(untouched, request(b, get("/stories"), 200).get(0).get("id").asString());
-        request(a, delete("/backup"), 204);
-        assertEquals(0, request(a, get("/stories"), 200).size());
-        assertEquals(1, request(b, get("/stories"), 200).size());
-    }
-
-    @Test
-    void malformedBackupRollsBackAndChapterHtmlIsSanitized() throws Exception {
-        var a = account();
-        String id = story(a);
-        var chapter = request(a, post("/stories/" + id + "/chapters").content(
-                "{\"title\":\"Texto\",\"content\":\"<p onclick='evil()'><b>Seguro</b><img src=x onerror='evil()'><script>evil()</script></p>\"}"),
-                201);
-        assertEquals("<p><b>Seguro</b></p>", chapter.get("content").asString());
-        var backup = mapper.createObjectNode();
-        backup.put("schemaVersion", 1);
-        backup.set("records", mapper.createObjectNode());
-        backup.set("workspace", mapper.createObjectNode());
-        request(a, post("/backup").content(Objects.requireNonNull(backup.toString())), 400);
-        assertEquals(id, request(a, get("/stories"), 200).get(0).get("id").asString());
-        request(a, post("/stories").content("{\"title\":\"\"}"), 400);
-    }
-
-    @Test
-    void structuredWorldResourcesEnforceOwnershipAndSameStoryReferences() throws Exception {
-        var a = account();
-        var b = account();
-        String first = story(a);
-        String second = story(a);
-        String location = request(a,
-                post("/world/locations").content("{\"name\":\"Cidade\",\"story\":{\"id\":\"" + first + "\"}}"), 201)
-                .get("id").asString();
-        request(b, put("/world/locations/" + location).content("{\"name\":\"Intruso\"}"), 404);
-        request(b, delete("/world/locations/" + location), 404);
-        assertEquals(0, request(b, get("/world/locations"), 200).size());
-        request(a, post("/world/organizations").content("{\"name\":\"Guilda\",\"story\":{\"id\":\"" + second
-                + "\"},\"headquartersLocation\":{\"id\":\"" + location + "\"}}"), 400);
-        request(a, post("/world/organizations").content("{\"name\":\"Guilda\",\"story\":{\"id\":\"" + first
-                + "\"},\"headquartersLocation\":{\"id\":\"" + location + "\"}}"), 201);
-        request(a, post("/world/events").content("{\"title\":\"Encontro\",\"story\":{\"id\":\"" + first
-                + "\"},\"location\":{\"id\":\"" + location + "\"}}"), 201);
-        String backup = request(a, get("/backup"), 200).toString();
-        request(a, post("/backup").content(Objects.requireNonNull(backup)), 204);
-        assertEquals(1, request(a, get("/world/locations"), 200).size());
-        assertEquals(1, request(a, get("/world/organizations"), 200).size());
-        assertEquals(1, request(a, get("/world/events"), 200).size());
-    }
-
-    @Test
-    void concurrentChapterCreationKeepsUniquePositions() throws Exception {
-        var a = account();
-        String id = story(a);
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            var first = pool
-                    .submit(() -> request(a, post("/stories/" + id + "/chapters").content("{\"title\":\"A\"}"), 201));
-            var second = pool
-                    .submit(() -> request(a, post("/stories/" + id + "/chapters").content("{\"title\":\"B\"}"), 201));
-            assertNotEquals(first.get(15, TimeUnit.SECONDS).get("orderIndex").asInt(),
-                    second.get(15, TimeUnit.SECONDS).get("orderIndex").asInt());
+        record Account(UUID id, String token) {
         }
-    }
+
+        Account account() {
+                String name = "writer-" + UUID.randomUUID();
+                var result = accounts.register(new RegisterRequest(name, name + "@example.com", "Password123!"));
+                accounts.verifyEmail(result.verificationToken());
+                return new Account(result.userId(),
+                                jwt.generateAccessToken(users.findById(result.userId()).orElseThrow()));
+        }
+
+        JsonNode request(Account a, MockHttpServletRequestBuilder request, int status) throws Exception {
+                String body = mvc
+                                .perform(Objects.requireNonNull(
+                                                request.header("Authorization", "Bearer " + a.token())
+                                                                .contentType("application/json")))
+                                .andExpect(status().is(status)).andReturn().getResponse().getContentAsString();
+                return body.isBlank() ? mapper.nullNode() : mapper.readTree(body);
+        }
+
+        String story(Account a) throws Exception {
+                return request(a, post("/stories").content("{\"title\":\"Livro\"}"), 201).get("id").asString();
+        }
+
+        @Test
+        void workspaceIsPrivateAndRejectsForeignStoriesAndStaleRevisions() throws Exception {
+                var a = account();
+                var b = account();
+                String id = story(a);
+                String value = "{\"revision\":0,\"value\":[{\"id\":\"idea\",\"projectId\":\"" + id
+                                + "\",\"content\":\"Segredo\"}]}";
+                request(a, put("/workspace/ideas").content(value), 200);
+                assertEquals(0, request(b, get("/workspace"), 200).get("ideas").get("value").size());
+                request(b, put("/workspace/ideas").content(value), 400);
+                request(a, put("/workspace/ideas").content(value), 409);
+                request(a, put("/workspace/goals").content(
+                                "{\"revision\":0,\"value\":[{\"id\":\"goal\",\"title\":\"Meta\",\"unit\":\"palavras\",\"current\":-1,\"target\":1}]}"),
+                                400);
+                request(a, put("/workspace/unknown").content("{\"revision\":0,\"value\":{}}"), 400);
+        }
+
+        @Test
+        void backupRestoresContentWithNewIdsWithoutChangingAnotherAccount() throws Exception {
+                var a = account();
+                var b = account();
+                String id = story(a);
+                String untouched = story(b);
+                String first = request(a,
+                                post("/characters").content("{\"name\":\"Ana\",\"story\":{\"id\":\"" + id + "\"}}"),
+                                201).get("id").asString();
+                String second = request(a,
+                                post("/characters").content("{\"name\":\"Bia\",\"story\":{\"id\":\"" + id + "\"}}"),
+                                201).get("id").asString();
+                request(a, post("/stories/" + id + "/character-relationships")
+                                .content("{\"sourceCharacterId\":\"" + first
+                                                + "\",\"targetCharacterId\":\"" + second + "\",\"type\":\"Amigas\"}"),
+                                201);
+                request(a, post("/stories/" + id + "/chapters")
+                                .content("{\"title\":\"Capítulo\",\"content\":\"<p><b>Texto</b></p>\"}"), 201);
+                request(a, put("/workspace/ideas").content(
+                                "{\"revision\":0,\"value\":[{\"id\":\"idea\",\"projectId\":\"" + id
+                                                + "\",\"content\":\"Ideia\"}]}"),
+                                200);
+                String backup = request(a, get("/backup"), 200).toString();
+                assertFalse(backup.contains("passwordHash"));
+                assertFalse(backup.contains("verificationToken"));
+                request(a, post("/backup").content(Objects.requireNonNull(backup)), 204);
+                var stories = request(a, get("/stories"), 200);
+                assertEquals(1, stories.size());
+                String restored = stories.get(0).get("id").asString();
+                assertNotEquals(id, restored);
+                assertEquals(2, request(a, get("/characters"), 200).size());
+                assertEquals(1, request(a, get("/stories/" + restored + "/character-relationships"), 200).size());
+                assertEquals(restored,
+                                request(a, get("/workspace"), 200).get("ideas").get("value").get(0).get("projectId")
+                                                .asString());
+                assertEquals(untouched, request(b, get("/stories"), 200).get(0).get("id").asString());
+                request(a, delete("/backup"), 204);
+                assertEquals(0, request(a, get("/stories"), 200).size());
+                assertEquals(1, request(b, get("/stories"), 200).size());
+        }
+
+        @Test
+        void malformedBackupRollsBackAndChapterHtmlIsSanitized() throws Exception {
+                var a = account();
+                String id = story(a);
+                var chapter = request(a, post("/stories/" + id + "/chapters").content(
+                                "{\"title\":\"Texto\",\"content\":\"<p onclick='evil()'><b>Seguro</b><img src=x onerror='evil()'><script>evil()</script></p>\"}"),
+                                201);
+                assertEquals("<p><b>Seguro</b></p>", chapter.get("content").asString());
+                var backup = mapper.createObjectNode();
+                backup.put("schemaVersion", 1);
+                backup.set("records", mapper.createObjectNode());
+                backup.set("workspace", mapper.createObjectNode());
+                request(a, post("/backup").content(Objects.requireNonNull(backup.toString())), 400);
+                assertEquals(id, request(a, get("/stories"), 200).get(0).get("id").asString());
+                request(a, post("/stories").content("{\"title\":\"\"}"), 400);
+        }
+
+        @Test
+        void structuredWorldResourcesEnforceOwnershipAndSameStoryReferences() throws Exception {
+                var a = account();
+                var b = account();
+                String first = story(a);
+                String second = story(a);
+                String location = request(a,
+                                post("/world/locations").content(
+                                                "{\"name\":\"Cidade\",\"story\":{\"id\":\"" + first + "\"}}"),
+                                201)
+                                .get("id").asString();
+                request(b, put("/world/locations/" + location).content("{\"name\":\"Intruso\"}"), 404);
+                request(b, delete("/world/locations/" + location), 404);
+                assertEquals(0, request(b, get("/world/locations"), 200).size());
+                request(a, post("/world/organizations").content("{\"name\":\"Guilda\",\"story\":{\"id\":\"" + second
+                                + "\"},\"headquartersLocation\":{\"id\":\"" + location + "\"}}"), 400);
+                request(a, post("/world/organizations").content("{\"name\":\"Guilda\",\"story\":{\"id\":\"" + first
+                                + "\"},\"headquartersLocation\":{\"id\":\"" + location + "\"}}"), 201);
+                request(a, post("/world/events").content("{\"title\":\"Encontro\",\"story\":{\"id\":\"" + first
+                                + "\"},\"location\":{\"id\":\"" + location + "\"}}"), 201);
+                String backup = request(a, get("/backup"), 200).toString();
+                request(a, post("/backup").content(Objects.requireNonNull(backup)), 204);
+                assertEquals(1, request(a, get("/world/locations"), 200).size());
+                assertEquals(1, request(a, get("/world/organizations"), 200).size());
+                assertEquals(1, request(a, get("/world/events"), 200).size());
+        }
+
+        @Test
+        void concurrentChapterCreationKeepsUniquePositions() throws Exception {
+                var a = account();
+                String id = story(a);
+                try (var pool = Executors.newFixedThreadPool(2)) {
+                        var first = pool
+                                        .submit(() -> request(a, post("/stories/" + id + "/chapters")
+                                                        .content("{\"title\":\"A\"}"), 201));
+                        var second = pool
+                                        .submit(() -> request(a, post("/stories/" + id + "/chapters")
+                                                        .content("{\"title\":\"B\"}"), 201));
+                        assertNotEquals(first.get(15, TimeUnit.SECONDS).get("orderIndex").asInt(),
+                                        second.get(15, TimeUnit.SECONDS).get("orderIndex").asInt());
+                }
+        }
+
+        @Test
+        void worldCatalogLinksCanBeClearedAndLocationCyclesAreRejected() throws Exception {
+                var a = account();
+                String story = story(a);
+                String otherStory = story(a);
+                String race = request(a,
+                                post("/races").content("{\"name\":\"Elfos\",\"story\":{\"id\":\"" + story + "\"}}"),
+                                201).get("id").asString();
+                String character = request(a, post("/characters").content("{\"name\":\"Clara\",\"story\":{\"id\":\""
+                                + story + "\"},\"race\":{\"id\":\"" + race + "\"}}"), 201).get("id").asString();
+                String creature = request(a, post("/creatures").content("{\"name\":\"Guardião\",\"story\":{\"id\":\""
+                                + story + "\"},\"race\":{\"id\":\"" + race + "\"}}"), 201).get("id").asString();
+                request(a, post("/creatures").content("{\"name\":\"Intruso\",\"story\":{\"id\":\"" + otherStory
+                                + "\"},\"race\":{\"id\":\"" + race + "\"}}"), 404);
+                request(a, put("/characters/" + character).content("{\"name\":\"Clara\"}"), 200);
+                request(a, put("/creatures/" + creature).content("{\"name\":\"Guardião\"}"), 200);
+                assertEquals(race, request(a, get("/characters/" + character), 200).path("race").path("id").asString());
+                assertEquals(race, request(a, get("/creatures/" + creature), 200).path("race").path("id").asString());
+                request(a, put("/characters/" + character).content("{\"name\":\"Clara\",\"race\":null}"), 200);
+                request(a, put("/creatures/" + creature).content("{\"name\":\"Guardião\",\"race\":null}"), 200);
+                assertTrue(request(a, get("/characters/" + character), 200).get("race").isNull());
+                assertTrue(request(a, get("/creatures/" + creature), 200).get("race").isNull());
+                request(a, delete("/races/" + race), 204);
+                String parent = request(a,
+                                post("/world/locations").content(
+                                                "{\"name\":\"Reino\",\"story\":{\"id\":\"" + story + "\"}}"),
+                                201).get("id").asString();
+                String child = request(a,
+                                post("/world/locations").content("{\"name\":\"Cidade\",\"story\":{\"id\":\"" + story
+                                                + "\"},\"parentLocation\":{\"id\":\"" + parent + "\"}}"),
+                                201).get("id").asString();
+                request(a, put("/world/locations/" + parent).content("{\"parentLocation\":{\"id\":\"" + child + "\"}}"),
+                                400);
+                var locations = request(a, get("/world/locations?storyId=" + story), 200);
+                assertEquals(2, locations.size());
+                for (JsonNode location : locations) {
+                        assertTrue(location.hasNonNull("id"));
+                        assertEquals(story, location.path("story").path("id").asString());
+                }
+                var exported = request(a, get("/backup"), 200);
+                for (JsonNode location : exported.path("records").path("Location"))
+                        assertTrue(location.hasNonNull("id"));
+                request(a, post("/backup").content(Objects.requireNonNull(exported.toString())), 204);
+        }
 }
