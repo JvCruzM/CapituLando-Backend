@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -30,7 +31,9 @@ public class Character {
     @JoinColumn(name = "race_id")
     private Race race;
 
+    @Size(max = 100)
     @Column(nullable = false, length = 100)
+    @NotBlank
     private String name;
 
     @Column(columnDefinition = "TEXT")
@@ -43,20 +46,26 @@ public class Character {
     private String personality;
 
     @Column
+    @Min(0)
     private Integer age;
 
+    @Size(max = 30)
     @Column(length = 30)
     private String height;
 
+    @Size(max = 30)
     @Column(length = 30)
     private String weight;
 
+    @Size(max = 30)
     @Column(length = 30)
     private String zodiac;
 
+    @Size(max = 10)
     @Column(name = "blood_type", length = 10)
     private String bloodType;
 
+    @Size(max = 50)
     @Column(length = 50)
     private String gender;
 
@@ -66,9 +75,11 @@ public class Character {
     @Column(name = "character_image", columnDefinition = "TEXT")
     private String characterImage;
 
+    @Size(max = 12)
     @Column(name = "image_fit", length = 12)
     private String imageFit;
 
+    @Size(max = 30)
     @Column(name = "image_position", length = 30)
     private String imagePosition;
 
@@ -84,9 +95,11 @@ public class Character {
     @Column(columnDefinition = "TEXT")
     private String motto;
 
+    @Size(max = 50)
     @Column(name = "role", length = 50)
     private String role;
 
+    @Size(max = 8)
     @Column(name = "mbti", length = 8)
     private String mbti;
 

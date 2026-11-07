@@ -16,74 +16,74 @@ import java.util.UUID;
 @RequestMapping("/stories")
 public class StoryController {
 
-    private final StoryService storyService;
+        private final StoryService storyService;
 
-    public StoryController(StoryService storyService) {
-        this.storyService = storyService;
-    }
+        public StoryController(StoryService storyService) {
+                this.storyService = storyService;
+        }
 
-    @PostMapping
-    public ResponseEntity<Story> create(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Story story) {
+        @PostMapping
+        public ResponseEntity<Story> create(
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Story story) {
 
-        Story savedStory = storyService.save(
-                authenticatedProfileId(jwt),
-                story);
+                Story savedStory = storyService.save(
+                                authenticatedProfileId(jwt),
+                                story);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedStory);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED)
+                                .body(savedStory);
+        }
 
-    @GetMapping
-    public ResponseEntity<List<Story>> listAll(
-            @AuthenticationPrincipal Jwt jwt) {
+        @GetMapping
+        public ResponseEntity<List<Story>> listAll(
+                        @AuthenticationPrincipal Jwt jwt) {
 
-        List<Story> stories = storyService.findAll(
-                authenticatedProfileId(jwt));
+                List<Story> stories = storyService.findAll(
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(stories);
-    }
+                return ResponseEntity.ok(stories);
+        }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Story> findById(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
+        @GetMapping("/{id}")
+        public ResponseEntity<Story> findById(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
 
-        Story story = storyService.findById(
-                id,
-                authenticatedProfileId(jwt));
+                Story story = storyService.findById(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(story);
-    }
+                return ResponseEntity.ok(story);
+        }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<Story> update(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Story story) {
+        @PutMapping("/{id}")
+        public ResponseEntity<Story> update(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Story story) {
 
-        Story updatedStory = storyService.update(
-                id,
-                authenticatedProfileId(jwt),
-                story);
+                Story updatedStory = storyService.update(
+                                id,
+                                authenticatedProfileId(jwt),
+                                story);
 
-        return ResponseEntity.ok(updatedStory);
-    }
+                return ResponseEntity.ok(updatedStory);
+        }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
+        @DeleteMapping("/{id}")
+        public ResponseEntity<Void> delete(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
 
-        storyService.delete(
-                id,
-                authenticatedProfileId(jwt));
+                storyService.delete(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.noContent().build();
-    }
+                return ResponseEntity.noContent().build();
+        }
 
-    private UUID authenticatedProfileId(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
-    }
+        private UUID authenticatedProfileId(Jwt jwt) {
+                return UUID.fromString(jwt.getSubject());
+        }
 }

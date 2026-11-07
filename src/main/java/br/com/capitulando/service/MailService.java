@@ -19,7 +19,7 @@ public class MailService {
             @Value("${app.frontend-url:http://localhost:3000}") String frontendUrl) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
-        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
+        this.frontendUrl = frontendUrl.split(",")[0].trim().replaceAll("/+$", "");
     }
 
     public void sendVerificationEmail(String email, String rawToken) {

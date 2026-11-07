@@ -49,12 +49,6 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public void resendVerification(String email) {
-        accountService.createVerificationToken(email)
-                .ifPresent(token -> mailService.sendVerificationEmail(normalizeEmail(email), token.rawToken()));
-    }
-
-    @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
                 .orElseThrow(InvalidCredentialsException::new);
@@ -84,6 +78,24 @@ public class AuthenticationService {
     @Transactional
     public void resetPassword(String rawToken, String newPassword) {
         accountService.resetPassword(rawToken, newPassword);
+    }
+
+    @Transactional
+    public void changeEmail(UUID userId, br.com.capitulando.dto.auth.ChangeEmailRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash()))
+            throw new IllegalArgumentException("Senha atual inválida.");
+        String email = normalizeEmail(request.email());
+        if (email.equals(user.getEmail()))
+            return;
+        if (userRepository.existsByEmailIgnoreCase(email))
+            throw new br.com.capitulando.exception.AccountConflictException("Já existe uma conta com este email.");
+        user.setEmail(email);
+        user.setEmailVerified(false);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.saveAndFlush(user);
+        accountService.createVerificationToken(email)
+                .ifPresent(token -> mailService.sendVerificationEmail(email, token.rawToken()));
     }
 
     @Transactional(readOnly = true)

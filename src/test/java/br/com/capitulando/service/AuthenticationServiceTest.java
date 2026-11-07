@@ -110,26 +110,6 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void resendVerification_deveEnviarEmailQuandoTokenForEmitido() {
-        AuthTokenService.IssuedToken token = new AuthTokenService.IssuedToken("novo-token",
-                Instant.now().plusSeconds(600));
-        when(accountService.createVerificationToken(" WRITER@EXAMPLE.COM ")).thenReturn(Optional.of(token));
-
-        service.resendVerification(" WRITER@EXAMPLE.COM ");
-
-        verify(mailService).sendVerificationEmail("writer@example.com", "novo-token");
-    }
-
-    @Test
-    void resendVerification_naoDeveEnviarEmailQuandoNaoHouverToken() {
-        when(accountService.createVerificationToken("unknown@example.com")).thenReturn(Optional.empty());
-
-        service.resendVerification("unknown@example.com");
-
-        verifyNoInteractions(mailService);
-    }
-
-    @Test
     void requestPasswordReset_deveEnviarEmailQuandoTokenForEmitido() {
         AuthTokenService.IssuedToken token = new AuthTokenService.IssuedToken("reset-token",
                 Instant.now().plusSeconds(600));

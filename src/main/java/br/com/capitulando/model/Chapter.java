@@ -17,13 +17,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(
-    name = "chapters",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uq_story_chapter_order",
-        columnNames = {"story_id", "order_index"}
-    )
-)
+@Table(name = "chapters", uniqueConstraints = @UniqueConstraint(name = "uq_story_chapter_order", columnNames = {
+        "story_id", "order_index" }))
 public class Chapter {
 
     @Id
@@ -58,6 +53,16 @@ public class Chapter {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @jakarta.persistence.PrePersist
+    @jakarta.persistence.PreUpdate
+    private void sanitizeContent() {
+        if (content != null)
+            content = org.jsoup.Jsoup.clean(content, "", org.jsoup.safety.Safelist.none().addTags(
+                    "p", "br", "div", "span", "b", "strong", "i", "em", "u", "h1", "h2", "h3", "blockquote", "ul", "ol",
+                    "li"),
+                    new org.jsoup.nodes.Document.OutputSettings().prettyPrint(false));
+    }
 
     public Chapter() {
     }

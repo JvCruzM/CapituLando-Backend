@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -31,19 +32,27 @@ public class Goal {
     @JoinColumn(name = "story_id")
     private Story story;
 
+    @Size(max = 180)
     @Column(nullable = false, length = 180)
+    @NotBlank
     private String title;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Size(max = 50)
     @Column(nullable = false, length = 50)
+    @NotBlank
     private String unit;
 
     @Column(name = "current_value", nullable = false)
+    @NotNull
+    @Min(0)
     private Integer currentValue = 0;
 
     @Column(name = "target_value", nullable = false)
+    @NotNull
+    @Min(1)
     private Integer targetValue;
 
     @Column(name = "created_at", nullable = false)

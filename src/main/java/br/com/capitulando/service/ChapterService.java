@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@org.springframework.transaction.annotation.Transactional
 public class ChapterService {
 
     private final ChapterRepository repository;
@@ -39,14 +40,15 @@ public class ChapterService {
     }
 
     public ChapterResponse save(UUID storyId, UUID profileId, ChapterRequest request) {
-        Story story = findOwnedStory(storyId, profileId);
+        Story story = storyRepository.lockOwned(storyId, profileId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "História não encontrada."));
         Instant now = Instant.now();
 
         Chapter chapter = new Chapter();
         chapter.setStory(story);
         chapter.setOrderIndex(request.orderIndex() == null ? nextOrderIndex(storyId) : request.orderIndex());
         chapter.setTitle(request.title().trim());
-        chapter.setContent(request.content());
+        chapter.setContent(clean(request.content()));
         chapter.setStatus(request.status() == null ? ChapterStatus.DRAFT : request.status());
         chapter.setWordCount(countWords(request.content()));
         chapter.setCreatedAt(now);
@@ -62,7 +64,7 @@ public class ChapterService {
         Chapter existing = findOwnedChapter(storyId, chapterId, profileId);
         existing.setOrderIndex(request.orderIndex() == null ? existing.getOrderIndex() : request.orderIndex());
         existing.setTitle(request.title().trim());
-        existing.setContent(request.content());
+        existing.setContent(clean(request.content()));
         existing.setWordCount(countWords(request.content()));
         if (request.status() != null) {
             existing.setStatus(request.status());
@@ -93,6 +95,15 @@ public class ChapterService {
         return repository.findTopByStoryIdOrderByOrderIndexDesc(storyId)
                 .map(chapter -> chapter.getOrderIndex() + 1)
                 .orElse(1);
+    }
+
+    private String clean(String value) {
+        if (value == null)
+            return "";
+        return org.jsoup.Jsoup.clean(value, "", org.jsoup.safety.Safelist.none().addTags(
+                "p", "br", "div", "span", "b", "strong", "i", "em", "u", "h1", "h2", "h3", "blockquote", "ul", "ol",
+                "li"),
+                new org.jsoup.nodes.Document.OutputSettings().prettyPrint(false));
     }
 
     private Integer countWords(String content) {

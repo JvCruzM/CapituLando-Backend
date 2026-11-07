@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@org.springframework.transaction.annotation.Transactional
 public class StoryService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private WorkspaceService workspaceService;
 
     private final StoryRepository repository;
     private final ProfileRepository profileRepository;
@@ -85,6 +88,8 @@ public class StoryService {
 
     public void delete(UUID id, UUID profileId) {
         Story existingStory = findById(id, profileId);
+        if (workspaceService != null)
+            workspaceService.removeStory(profileId, id);
         repository.delete(existingStory);
     }
 }

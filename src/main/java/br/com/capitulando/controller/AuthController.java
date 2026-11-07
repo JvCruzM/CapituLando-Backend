@@ -6,7 +6,6 @@ import br.com.capitulando.dto.auth.AuthenticatedUserResponse;
 import br.com.capitulando.dto.auth.ForgotPasswordRequest;
 import br.com.capitulando.dto.auth.LoginRequest;
 import br.com.capitulando.dto.auth.RegisterRequest;
-import br.com.capitulando.dto.auth.ResendVerificationRequest;
 import br.com.capitulando.dto.auth.ResetPasswordRequest;
 import br.com.capitulando.dto.auth.VerifyEmailRequest;
 import br.com.capitulando.service.AuthenticationService;
@@ -49,23 +48,16 @@ public class AuthController {
         return ResponseEntity.ok(new AuthMessageResponse("Email confirmado. Você já pode entrar na sua conta."));
     }
 
-    @PostMapping("/resend-verification")
-    public ResponseEntity<AuthMessageResponse> resendVerification(
-            @Valid @RequestBody ResendVerificationRequest request) {
-        try {
-            authenticationService.resendVerification(request.email());
-        } catch (MailException exception) {
-            LOGGER.warn("Falha ao enviar email de confirmação.");
-            return ResponseEntity.ok(new AuthMessageResponse(
-                    "Se a conta existir e ainda não estiver confirmada, enviaremos um novo email de confirmação."));
-        }
-        return ResponseEntity.ok(new AuthMessageResponse(
-                "Se a conta existir e ainda não estiver confirmada, enviaremos um novo email de confirmação."));
-    }
-
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authenticationService.login(request));
+    }
+
+    @PostMapping("/change-email")
+    public ResponseEntity<AuthMessageResponse> changeEmail(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody br.com.capitulando.dto.auth.ChangeEmailRequest request) {
+        authenticationService.changeEmail(UUID.fromString(jwt.getSubject()), request);
+        return ResponseEntity.ok(new AuthMessageResponse("Confirme o novo email antes de entrar novamente."));
     }
 
     @GetMapping("/me")
@@ -93,4 +85,3 @@ public class AuthController {
         return ResponseEntity.ok(new AuthMessageResponse("Senha redefinida com sucesso."));
     }
 }
-    

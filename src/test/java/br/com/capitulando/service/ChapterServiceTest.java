@@ -40,7 +40,7 @@ class ChapterServiceTest {
     void save_deveCriarCapituloVinculadoEContarPalavras() {
         UUID profileId = UUID.randomUUID();
         Story story = story(profileId);
-        when(storyRepository.findByIdAndProfileId(story.getId(), profileId)).thenReturn(Optional.of(story));
+        when(storyRepository.lockOwned(story.getId(), profileId)).thenReturn(Optional.of(story));
         when(repository.findTopByStoryIdOrderByOrderIndexDesc(story.getId())).thenReturn(Optional.empty());
         when(repository.save(any(Chapter.class))).thenAnswer(invocation -> {
             Chapter chapter = invocation.getArgument(0);
@@ -64,7 +64,7 @@ class ChapterServiceTest {
     void save_deveRecusarHistoriaDeOutroPerfil() {
         UUID storyId = UUID.randomUUID();
         UUID profileId = UUID.randomUUID();
-        when(storyRepository.findByIdAndProfileId(storyId, profileId)).thenReturn(Optional.empty());
+        when(storyRepository.lockOwned(storyId, profileId)).thenReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class, () -> service.save(storyId, profileId,
                 new ChapterRequest("Capítulo", "Conteúdo", null, null)));
@@ -74,7 +74,7 @@ class ChapterServiceTest {
     void save_deveContarPalavrasDoConteudoFormatadoSemContarTags() {
         UUID profileId = UUID.randomUUID();
         Story story = story(profileId);
-        when(storyRepository.findByIdAndProfileId(story.getId(), profileId)).thenReturn(Optional.of(story));
+        when(storyRepository.lockOwned(story.getId(), profileId)).thenReturn(Optional.of(story));
         when(repository.findTopByStoryIdOrderByOrderIndexDesc(story.getId())).thenReturn(Optional.empty());
         when(repository.save(any(Chapter.class))).thenAnswer(invocation -> {
             Chapter chapter = invocation.getArgument(0);

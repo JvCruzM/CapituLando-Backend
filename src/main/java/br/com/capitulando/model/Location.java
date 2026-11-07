@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -29,18 +30,23 @@ public class Location {
     @JoinColumn(name = "parent_location_id")
     private Location parentLocation;
 
+    @Size(max = 150)
     @Column(nullable = false, length = 150)
+    @NotBlank
     private String name;
 
+    @Size(max = 80)
     @Column(length = 80)
     private String type;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Size(max = 100)
     @Column(length = 100)
     private String climate;
 
+    @Size(max = 100)
     @Column(length = 100)
     private String region;
 

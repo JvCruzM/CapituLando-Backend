@@ -24,7 +24,7 @@ public class ItemController {
     @PostMapping
     public ResponseEntity<Item> create(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Item item) {
+            @jakarta.validation.Valid @RequestBody Item item) {
         Item savedItem = itemService.save(authenticatedProfileId(jwt), item);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedItem);
     }
@@ -47,7 +47,7 @@ public class ItemController {
     public ResponseEntity<Item> update(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Item item) {
+            @jakarta.validation.Valid @RequestBody Item item) {
         Item updatedItem = itemService.update(
                 id, authenticatedProfileId(jwt), item);
         return ResponseEntity.ok(updatedItem);

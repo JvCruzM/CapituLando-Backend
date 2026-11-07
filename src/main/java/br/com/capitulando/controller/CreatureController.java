@@ -16,69 +16,69 @@ import java.util.UUID;
 @RequestMapping("/creatures")
 public class CreatureController {
 
-    private final CreatureService creatureService;
+        private final CreatureService creatureService;
 
-    public CreatureController(CreatureService creatureService) {
-        this.creatureService = creatureService;
-    }
+        public CreatureController(CreatureService creatureService) {
+                this.creatureService = creatureService;
+        }
 
-    @PostMapping
-    public ResponseEntity<Creature> create(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Creature creature) {
-        Creature savedCreature = creatureService.save(
-                authenticatedProfileId(jwt),
-                creature);
+        @PostMapping
+        public ResponseEntity<Creature> create(
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Creature creature) {
+                Creature savedCreature = creatureService.save(
+                                authenticatedProfileId(jwt),
+                                creature);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedCreature);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED)
+                                .body(savedCreature);
+        }
 
-    @GetMapping
-    public ResponseEntity<List<Creature>> listAll(
-            @AuthenticationPrincipal Jwt jwt) {
-        List<Creature> creatures = creatureService.findAll(
-                authenticatedProfileId(jwt));
+        @GetMapping
+        public ResponseEntity<List<Creature>> listAll(
+                        @AuthenticationPrincipal Jwt jwt) {
+                List<Creature> creatures = creatureService.findAll(
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(creatures);
-    }
+                return ResponseEntity.ok(creatures);
+        }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Creature> findById(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-        Creature creature = creatureService.findById(
-                id,
-                authenticatedProfileId(jwt));
+        @GetMapping("/{id}")
+        public ResponseEntity<Creature> findById(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
+                Creature creature = creatureService.findById(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(creature);
-    }
+                return ResponseEntity.ok(creature);
+        }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<Creature> update(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Creature creature) {
-        Creature updatedCreature = creatureService.update(
-                id,
-                authenticatedProfileId(jwt),
-                creature);
+        @PutMapping("/{id}")
+        public ResponseEntity<Creature> update(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Creature creature) {
+                Creature updatedCreature = creatureService.update(
+                                id,
+                                authenticatedProfileId(jwt),
+                                creature);
 
-        return ResponseEntity.ok(updatedCreature);
-    }
+                return ResponseEntity.ok(updatedCreature);
+        }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-        creatureService.delete(
-                id,
-                authenticatedProfileId(jwt));
+        @DeleteMapping("/{id}")
+        public ResponseEntity<Void> delete(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
+                creatureService.delete(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.noContent().build();
-    }
+                return ResponseEntity.noContent().build();
+        }
 
-    private UUID authenticatedProfileId(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
-    }
+        private UUID authenticatedProfileId(Jwt jwt) {
+                return UUID.fromString(jwt.getSubject());
+        }
 }

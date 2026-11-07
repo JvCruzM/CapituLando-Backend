@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -33,12 +34,15 @@ public class Event {
     @JoinColumn(name = "location_id")
     private Location location;
 
+    @Size(max = 200)
     @Column(nullable = false, length = 200)
+    @NotBlank
     private String title;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Size(max = 100)
     @Column(name = "chronological_date", length = 100)
     private String chronologicalDate;
 

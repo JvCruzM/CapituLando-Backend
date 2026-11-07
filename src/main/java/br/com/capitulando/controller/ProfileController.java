@@ -24,7 +24,7 @@ public class ProfileController {
     @PostMapping
     public ResponseEntity<Profile> create(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Profile profile) {
+            @jakarta.validation.Valid @RequestBody Profile profile) {
         Profile savedProfile = profileService.save(
                 authenticatedProfileId(jwt), profile);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedProfile);
@@ -60,7 +60,7 @@ public class ProfileController {
     public ResponseEntity<Profile> update(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Profile profile) {
+            @jakarta.validation.Valid @RequestBody Profile profile) {
         Profile updatedProfile = profileService.update(
                 id, authenticatedProfileId(jwt), profile);
         return ResponseEntity.ok(updatedProfile);

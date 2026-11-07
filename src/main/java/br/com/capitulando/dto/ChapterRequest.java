@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record ChapterRequest(
-                @NotBlank @Size(max = 200) String title,
-                String content,
-                Integer orderIndex,
-                ChapterStatus status) {
+        @NotBlank @Size(max = 200) String title,
+        @Size(max = 2000000) String content,
+        @jakarta.validation.constraints.Min(1) Integer orderIndex,
+        ChapterStatus status) {
 }

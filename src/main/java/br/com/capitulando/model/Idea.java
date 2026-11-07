@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -32,6 +33,7 @@ public class Idea {
     private Story story;
 
     @Column(nullable = false, columnDefinition = "TEXT")
+    @NotBlank
     private String content;
 
     @Column(name = "created_at", nullable = false)

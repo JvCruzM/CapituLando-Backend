@@ -26,7 +26,7 @@ public class CharacterController {
         @PostMapping
         public ResponseEntity<CharacterSaveResponse> create(
                         @AuthenticationPrincipal Jwt jwt,
-                        @RequestBody Character character) {
+                        @jakarta.validation.Valid @RequestBody Character character) {
                 Character savedCharacter = characterService.save(
                                 authenticatedProfileId(jwt),
                                 character);
@@ -59,7 +59,7 @@ public class CharacterController {
         public ResponseEntity<CharacterSaveResponse> update(
                         @PathVariable UUID id,
                         @AuthenticationPrincipal Jwt jwt,
-                        @RequestBody Character character) {
+                        @jakarta.validation.Valid @RequestBody Character character) {
                 Character updatedCharacter = characterService.update(
                                 id,
                                 authenticatedProfileId(jwt),

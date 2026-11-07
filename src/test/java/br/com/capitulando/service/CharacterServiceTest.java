@@ -68,9 +68,6 @@ class CharacterServiceTest {
                                         return saved;
                                 });
 
-                when(repository.findByIdAndStory_Profile_Id(characterId, profileId))
-                                .thenAnswer(invocation -> Optional.of(character));
-
                 Instant before = Instant.now();
 
                 Character result = service.save(profileId, character);
@@ -88,7 +85,6 @@ class CharacterServiceTest {
 
                 verify(storyRepository).findByIdAndProfileId(storyId, profileId);
                 verify(repository).save(character);
-                verify(repository).findByIdAndStory_Profile_Id(characterId, profileId);
         }
 
         @Test

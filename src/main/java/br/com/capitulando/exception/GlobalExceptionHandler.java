@@ -11,6 +11,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<AuthMessageResponse> handleConflict(Exception exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new AuthMessageResponse(
+                "Não foi possível concluir: registro repetido, vínculo em uso ou dados fora dos limites permitidos."));
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<AuthMessageResponse> handleMalformed(Exception exception) {
+        return ResponseEntity.badRequest()
+                .body(new AuthMessageResponse("Confira o formato e os tipos dos dados enviados."));
+    }
+
     @ExceptionHandler(AccountConflictException.class)
     public ResponseEntity<AuthMessageResponse> handleAccountConflict(AccountConflictException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -39,7 +51,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<AuthMessageResponse> handleValidation(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .findFirst()
-                .map(fieldError -> fieldError.getDefaultMessage() != null ? fieldError.getDefaultMessage() : "Dados inválidos.")
+                .map(fieldError -> fieldError.getDefaultMessage() != null ? fieldError.getDefaultMessage()
+                        : "Dados inválidos.")
                 .orElse("Confira os dados enviados e tente novamente.");
         return ResponseEntity.badRequest()
                 .body(new AuthMessageResponse(message));

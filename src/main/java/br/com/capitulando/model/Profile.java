@@ -1,6 +1,7 @@
 package br.com.capitulando.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -28,10 +29,14 @@ public class Profile {
     @MapsId
     @JoinColumn(name = "id", nullable = false)
     private User user;
+    @Size(max = 50)
     @Column(nullable = false, length = 50)
+    @NotBlank
     private String username;
 
+    @Size(max = 100)
     @Column(name = "display_name", nullable = false, length = 100)
+    @NotBlank
     private String displayName;
 
     @Column(columnDefinition = "TEXT")

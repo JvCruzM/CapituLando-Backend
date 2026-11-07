@@ -16,69 +16,69 @@ import java.util.UUID;
 @RequestMapping("/races")
 public class RaceController {
 
-    private final RaceService raceService;
+        private final RaceService raceService;
 
-    public RaceController(RaceService raceService) {
-        this.raceService = raceService;
-    }
+        public RaceController(RaceService raceService) {
+                this.raceService = raceService;
+        }
 
-    @PostMapping
-    public ResponseEntity<Race> create(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Race race) {
-        Race savedRace = raceService.save(
-                authenticatedProfileId(jwt),
-                race);
+        @PostMapping
+        public ResponseEntity<Race> create(
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Race race) {
+                Race savedRace = raceService.save(
+                                authenticatedProfileId(jwt),
+                                race);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(savedRace);
-    }
+                return ResponseEntity.status(HttpStatus.CREATED)
+                                .body(savedRace);
+        }
 
-    @GetMapping
-    public ResponseEntity<List<Race>> listAll(
-            @AuthenticationPrincipal Jwt jwt) {
-        List<Race> races = raceService.findAll(
-                authenticatedProfileId(jwt));
+        @GetMapping
+        public ResponseEntity<List<Race>> listAll(
+                        @AuthenticationPrincipal Jwt jwt) {
+                List<Race> races = raceService.findAll(
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(races);
-    }
+                return ResponseEntity.ok(races);
+        }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Race> findById(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-        Race race = raceService.findById(
-                id,
-                authenticatedProfileId(jwt));
+        @GetMapping("/{id}")
+        public ResponseEntity<Race> findById(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
+                Race race = raceService.findById(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.ok(race);
-    }
+                return ResponseEntity.ok(race);
+        }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<Race> update(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestBody Race race) {
-        Race updatedRace = raceService.update(
-                id,
-                authenticatedProfileId(jwt),
-                race);
+        @PutMapping("/{id}")
+        public ResponseEntity<Race> update(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt,
+                        @jakarta.validation.Valid @RequestBody Race race) {
+                Race updatedRace = raceService.update(
+                                id,
+                                authenticatedProfileId(jwt),
+                                race);
 
-        return ResponseEntity.ok(updatedRace);
-    }
+                return ResponseEntity.ok(updatedRace);
+        }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-        raceService.delete(
-                id,
-                authenticatedProfileId(jwt));
+        @DeleteMapping("/{id}")
+        public ResponseEntity<Void> delete(
+                        @PathVariable UUID id,
+                        @AuthenticationPrincipal Jwt jwt) {
+                raceService.delete(
+                                id,
+                                authenticatedProfileId(jwt));
 
-        return ResponseEntity.noContent().build();
-    }
+                return ResponseEntity.noContent().build();
+        }
 
-    private UUID authenticatedProfileId(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
-    }
+        private UUID authenticatedProfileId(Jwt jwt) {
+                return UUID.fromString(jwt.getSubject());
+        }
 }

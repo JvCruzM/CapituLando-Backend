@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,7 +28,9 @@ public class Story {
     @JoinColumn(name = "profile_id", nullable = false)
     private Profile profile;
 
+    @Size(max = 150)
     @Column(nullable = false, length = 150)
+    @NotBlank
     private String title;
 
     @Column(columnDefinition = "TEXT")
@@ -36,6 +39,7 @@ public class Story {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Size(max = 100)
     @Column(length = 100)
     private String genre;
 
@@ -47,6 +51,8 @@ public class Story {
     private String coverImage;
 
     @Column(name = "progress_percentage", nullable = false)
+    @Min(0)
+    @Max(100)
     private Integer progressPercentage = 0;
 
     @Column(name = "created_at", nullable = false)
@@ -122,8 +128,12 @@ public class Story {
         this.coverImage = coverImage;
     }
 
+    @org.hibernate.annotations.Formula("(select coalesce(round(100.0 * sum(case when c.status = 'PUBLISHED' then 1 else 0 end) / nullif(count(*), 0)), 0) from chapters c where c.story_id = id)")
+    private Integer calculatedProgress;
+
     public Integer getProgressPercentage() {
-        return progressPercentage;
+        return status == StoryStatus.COMPLETED ? 100
+                : calculatedProgress == null ? progressPercentage : calculatedProgress;
     }
 
     public void setProgressPercentage(Integer progressPercentage) {

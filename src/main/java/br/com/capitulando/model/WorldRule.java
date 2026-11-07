@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -27,9 +28,12 @@ public class WorldRule {
     @JoinColumn(name = "story_id", nullable = false)
     private Story story;
 
+    @Size(max = 150)
     @Column(nullable = false, length = 150)
+    @NotBlank
     private String title;
 
+    @Size(max = 80)
     @Column(nullable = false, length = 80)
     private String category;
 

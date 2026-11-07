@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -29,9 +30,12 @@ public class Organization {
     @JoinColumn(name = "headquarters_location_id")
     private Location headquartersLocation;
 
+    @Size(max = 150)
     @Column(nullable = false, length = 150)
+    @NotBlank
     private String name;
 
+    @Size(max = 100)
     @Column(length = 100)
     private String type;
 

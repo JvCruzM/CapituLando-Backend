@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -25,7 +26,9 @@ public class Race {
     @JoinColumn(name = "story_id", nullable = false)
     private Story story;
 
+    @Size(max = 100)
     @Column(nullable = false, length = 100)
+    @NotBlank
     private String name;
 
     @Column(columnDefinition = "TEXT")

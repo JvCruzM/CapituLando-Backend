@@ -96,6 +96,15 @@ public class CharacterService {
                         targetStory = findOwnedStory(storyId, profileId);
                 }
 
+                if (targetStory != null && !targetStory.getId().equals(existingCharacter.getStory().getId())) {
+                        if (!relationshipRepository.findAllBySourceCharacter_Id(id).isEmpty()
+                                        || !relationshipRepository.findAllByTargetCharacter_Id(id).isEmpty())
+                                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                                "Remova os relacionamentos antes de mover o personagem.");
+                        if (existingCharacter.getRace() != null && characterDetails.getRace() == null)
+                                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                                "Escolha uma raça da história de destino.");
+                }
                 Story storyForRace = targetStory != null ? targetStory : existingCharacter.getStory();
                 if (characterDetails.getRace() != null) {
                         existingCharacter.setRace(resolveRace(
@@ -103,16 +112,20 @@ public class CharacterService {
                 }
 
                 existingCharacter.setName(characterDetails.getName());
-                existingCharacter.setDescription(characterDetails.getDescription());
+                if (characterDetails.getDescription() != null)
+                        existingCharacter.setDescription(characterDetails.getDescription());
                 existingCharacter.setAppearance(characterDetails.getAppearance());
-                existingCharacter.setPersonality(characterDetails.getPersonality());
+                if (characterDetails.getPersonality() != null)
+                        existingCharacter.setPersonality(characterDetails.getPersonality());
                 existingCharacter.setAge(characterDetails.getAge());
                 existingCharacter.setHeight(characterDetails.getHeight());
                 existingCharacter.setWeight(characterDetails.getWeight());
                 existingCharacter.setZodiac(characterDetails.getZodiac());
                 existingCharacter.setBloodType(characterDetails.getBloodType());
-                existingCharacter.setGender(characterDetails.getGender());
-                existingCharacter.setBackground(characterDetails.getBackground());
+                if (characterDetails.getGender() != null)
+                        existingCharacter.setGender(characterDetails.getGender());
+                if (characterDetails.getBackground() != null)
+                        existingCharacter.setBackground(characterDetails.getBackground());
                 existingCharacter.setCharacterImage(characterDetails.getCharacterImage());
                 existingCharacter.setImageFit(characterDetails.getImageFit());
                 existingCharacter.setImagePosition(characterDetails.getImagePosition());
@@ -122,9 +135,11 @@ public class CharacterService {
                 existingCharacter.setMotto(characterDetails.getMotto());
                 existingCharacter.setRole(characterDetails.getRole());
                 existingCharacter.setMbti(characterDetails.getMbti());
-                existingCharacter.setMotivation(characterDetails.getMotivation());
+                if (characterDetails.getMotivation() != null)
+                        existingCharacter.setMotivation(characterDetails.getMotivation());
                 existingCharacter.setNotes(characterDetails.getNotes());
-                existingCharacter.setBirthDate(characterDetails.getBirthDate());
+                if (characterDetails.getBirthDate() != null)
+                        existingCharacter.setBirthDate(characterDetails.getBirthDate());
 
                 if (targetStory != null) {
                         existingCharacter.setStory(targetStory);

@@ -1,5 +1,6 @@
 package br.com.capitulando.model;
 
+import jakarta.validation.constraints.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,13 +16,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(
-    name = "character_organizations",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uq_character_organization",
-        columnNames = {"character_id", "organization_id"}
-    )
-)
+@Table(name = "character_organizations", uniqueConstraints = @UniqueConstraint(name = "uq_character_organization", columnNames = {
+        "character_id", "organization_id" }))
 public class CharacterOrganization {
 
     @Id
@@ -40,9 +36,11 @@ public class CharacterOrganization {
     @JoinColumn(name = "organization_id", nullable = false)
     private Organization organization;
 
+    @Size(max = 100)
     @Column(length = 100)
     private String role;
 
+    @Size(max = 100)
     @Column(name = "joined_at", length = 100)
     private String joinedAt;
 
