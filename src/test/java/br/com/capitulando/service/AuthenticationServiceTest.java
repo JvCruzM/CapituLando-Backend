@@ -105,6 +105,7 @@ class AuthenticationServiceTest {
 
     @Test
     void verifyEmail_deveDelegarParaAccountService() {
+        doNothing().when(accountService).verifyEmail("verification-token");
         service.verifyEmail("verification-token");
         verify(accountService).verifyEmail("verification-token");
     }
@@ -131,6 +132,7 @@ class AuthenticationServiceTest {
 
     @Test
     void resetPassword_deveDelegarParaAccountService() {
+        doNothing().when(accountService).resetPassword("reset-token", "NovaSenha123");
         service.resetPassword("reset-token", "NovaSenha123");
         verify(accountService).resetPassword("reset-token", "NovaSenha123");
     }
@@ -146,6 +148,7 @@ class AuthenticationServiceTest {
         assertEquals("writer@example.com", result.email());
         assertEquals("escritor", result.username());
         assertEquals("Escritor", result.displayName());
+        verify(userRepository).findById(user.getId());
     }
 
     @Test
@@ -155,6 +158,7 @@ class AuthenticationServiceTest {
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
         assertThrows(InvalidCredentialsException.class, () -> service.currentUser(user.getId()));
+        verify(userRepository).findById(user.getId());
     }
 
     private User verifiedUserWithProfile() {

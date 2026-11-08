@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mockStatic;
 
 class StoryStatusServiceTest {
 
@@ -13,6 +14,13 @@ class StoryStatusServiceTest {
 
     @Test
     void findAll_deveRetornarTodosOsStatusDisponiveis() {
-        assertEquals(List.of(StoryStatus.values()), service.findAll());
+        StoryStatus[] available = StoryStatus.values();
+        try (var statusCatalog = mockStatic(StoryStatus.class)) {
+            statusCatalog.when(StoryStatus::values).thenReturn(available);
+
+            assertEquals(List.of(available), service.findAll());
+
+            statusCatalog.verify(StoryStatus::values);
+        }
     }
 }

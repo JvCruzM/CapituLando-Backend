@@ -27,299 +27,301 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class CreatureServiceTest {
 
-    @Mock
-    private CreatureRepository repository;
-
-    @Mock
-    private StoryRepository storyRepository;
-
-    @Mock
-    private RaceRepository raceRepository;
-
-    @InjectMocks
-    private CreatureService service;
-
-    @Test
-    void save_deveDefinirDatasESalvarNaHistoriaDoUsuario() {
-        UUID profileId = UUID.randomUUID();
-        UUID storyId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
-
-        Profile profile = new Profile();
-        profile.setId(profileId);
-
-        Story ownedStory = new Story();
-        ownedStory.setId(storyId);
-        ownedStory.setProfile(profile);
-
-        Story storyReference = new Story();
-        storyReference.setId(storyId);
-
-        Creature creature = new Creature();
-        creature.setName("Dragão");
-        creature.setStory(storyReference);
-
-        when(storyRepository.findByIdAndProfileId(storyId, profileId))
-                .thenReturn(Optional.of(ownedStory));
-
-        when(repository.save(any(Creature.class)))
-                .thenAnswer(invocation -> {
-                    Creature saved = invocation.getArgument(0);
-                    saved.setId(creatureId);
-                    return saved;
-                });
-
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenAnswer(invocation -> Optional.of(creature));
-
-        Instant before = Instant.now();
-        Creature result = service.save(profileId, creature);
-        Instant after = Instant.now();
-
-        assertEquals(creatureId, result.getId());
-        assertSame(ownedStory, result.getStory());
-        assertNull(result.getRace());
-        assertNotNull(result.getCreatedAt());
-        assertNotNull(result.getUpdatedAt());
-        assertFalse(result.getCreatedAt().isBefore(before));
-        assertFalse(result.getCreatedAt().isAfter(after));
-        assertFalse(result.getUpdatedAt().isBefore(before));
-        assertFalse(result.getUpdatedAt().isAfter(after));
+        @Mock
+        private CreatureRepository repository;
+
+        @Mock
+        private StoryRepository storyRepository;
+
+        @Mock
+        private RaceRepository raceRepository;
+
+        @InjectMocks
+        private CreatureService service;
+
+        @Test
+        void save_deveDefinirDatasESalvarNaHistoriaDoUsuario() {
+                UUID profileId = UUID.randomUUID();
+                UUID storyId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
+
+                Profile profile = new Profile();
+                profile.setId(profileId);
+
+                Story ownedStory = new Story();
+                ownedStory.setId(storyId);
+                ownedStory.setProfile(profile);
+
+                Story storyReference = new Story();
+                storyReference.setId(storyId);
+
+                Creature creature = new Creature();
+                creature.setName("Dragão");
+                creature.setStory(storyReference);
+
+                when(storyRepository.findByIdAndProfileId(storyId, profileId))
+                                .thenReturn(Optional.of(ownedStory));
+
+                when(repository.save(any(Creature.class)))
+                                .thenAnswer(invocation -> {
+                                        Creature saved = invocation.getArgument(0);
+                                        saved.setId(creatureId);
+                                        return saved;
+                                });
+
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenAnswer(invocation -> Optional.of(creature));
+
+                Instant before = Instant.now();
+                Creature result = service.save(profileId, creature);
+                Instant after = Instant.now();
+
+                assertEquals(creatureId, result.getId());
+                assertSame(ownedStory, result.getStory());
+                assertNull(result.getRace());
+                assertNotNull(result.getCreatedAt());
+                assertNotNull(result.getUpdatedAt());
+                assertFalse(result.getCreatedAt().isBefore(before));
+                assertFalse(result.getCreatedAt().isAfter(after));
+                assertFalse(result.getUpdatedAt().isBefore(before));
+                assertFalse(result.getUpdatedAt().isAfter(after));
 
-        verify(repository).save(creature);
-        verify(repository).findByIdAndStory_Profile_Id(
-                creatureId, profileId);
-    }
+                verify(repository).save(creature);
+                verify(repository).findByIdAndStory_Profile_Id(
+                                creatureId, profileId);
+        }
 
-    @Test
-    void save_deveRejeitarHistoriaDeOutroUsuario() {
-        UUID profileId = UUID.randomUUID();
-        UUID storyId = UUID.randomUUID();
+        @Test
+        void save_deveRejeitarHistoriaDeOutroUsuario() {
+                UUID profileId = UUID.randomUUID();
+                UUID storyId = UUID.randomUUID();
+
+                Story reference = new Story();
+                reference.setId(storyId);
 
-        Story reference = new Story();
-        reference.setId(storyId);
+                Creature creature = new Creature();
+                creature.setName("Criatura");
+                creature.setStory(reference);
 
-        Creature creature = new Creature();
-        creature.setName("Criatura");
-        creature.setStory(reference);
+                when(storyRepository.findByIdAndProfileId(storyId, profileId))
+                                .thenReturn(Optional.empty());
 
-        when(storyRepository.findByIdAndProfileId(storyId, profileId))
-                .thenReturn(Optional.empty());
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> service.save(profileId, creature));
+
+                assertEquals(404, exception.getStatusCode().value());
+                verify(repository, never()).save(any(Creature.class));
+        }
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.save(profileId, creature));
+        @Test
+        void save_deveRejeitarRacaDeOutraHistoria() {
+                UUID profileId = UUID.randomUUID();
+                UUID storyId = UUID.randomUUID();
+                UUID raceId = UUID.randomUUID();
 
-        assertEquals(404, exception.getStatusCode().value());
-        verify(repository, never()).save(any(Creature.class));
-    }
+                Story ownedStory = new Story();
+                ownedStory.setId(storyId);
 
-    @Test
-    void save_deveRejeitarRacaDeOutraHistoria() {
-        UUID profileId = UUID.randomUUID();
-        UUID storyId = UUID.randomUUID();
-        UUID raceId = UUID.randomUUID();
+                Story storyReference = new Story();
+                storyReference.setId(storyId);
 
-        Story ownedStory = new Story();
-        ownedStory.setId(storyId);
+                Race raceReference = new Race();
+                raceReference.setId(raceId);
 
-        Story storyReference = new Story();
-        storyReference.setId(storyId);
+                Creature creature = new Creature();
+                creature.setStory(storyReference);
+                creature.setRace(raceReference);
 
-        Race raceReference = new Race();
-        raceReference.setId(raceId);
+                when(storyRepository.findByIdAndProfileId(storyId, profileId))
+                                .thenReturn(Optional.of(ownedStory));
 
-        Creature creature = new Creature();
-        creature.setStory(storyReference);
-        creature.setRace(raceReference);
+                when(raceRepository.findByIdAndStory_IdAndStory_Profile_Id(
+                                raceId, storyId, profileId))
+                                .thenReturn(Optional.empty());
 
-        when(storyRepository.findByIdAndProfileId(storyId, profileId))
-                .thenReturn(Optional.of(ownedStory));
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> service.save(profileId, creature));
 
-        when(raceRepository.findByIdAndStory_IdAndStory_Profile_Id(
-                raceId, storyId, profileId))
-                .thenReturn(Optional.empty());
+                assertEquals(404, exception.getStatusCode().value());
+                verify(repository, never()).save(any(Creature.class));
+        }
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.save(profileId, creature));
+        @Test
+        void findAll_deveRetornarCriaturasDoPerfil() {
+                UUID profileId = UUID.randomUUID();
+                List<Creature> expected = List.of(new Creature());
 
-        assertEquals(404, exception.getStatusCode().value());
-        verify(repository, never()).save(any(Creature.class));
-    }
+                when(repository.findAllByStory_Profile_Id(profileId))
+                                .thenReturn(expected);
 
-    @Test
-    void findAll_deveRetornarCriaturasDoPerfil() {
-        UUID profileId = UUID.randomUUID();
-        List<Creature> expected = List.of(new Creature());
+                List<Creature> result = service.findAll(profileId);
 
-        when(repository.findAllByStory_Profile_Id(profileId))
-                .thenReturn(expected);
+                assertEquals(expected, result);
+                verify(repository).findAllByStory_Profile_Id(profileId);
+        }
 
-        List<Creature> result = service.findAll(profileId);
+        @Test
+        void findById_deveRetornarCriaturaDoPerfil() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
 
-        assertEquals(expected, result);
-        verify(repository).findAllByStory_Profile_Id(profileId);
-    }
+                Creature creature = new Creature();
+                creature.setId(creatureId);
 
-    @Test
-    void findById_deveRetornarCriaturaDoPerfil() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.of(creature));
 
-        Creature creature = new Creature();
-        creature.setId(creatureId);
+                Creature result = service.findById(creatureId, profileId);
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.of(creature));
+                assertSame(creature, result);
+                verify(repository).findByIdAndStory_Profile_Id(creatureId, profileId);
+        }
 
-        Creature result = service.findById(creatureId, profileId);
+        @Test
+        void findById_deveLancar404QuandoCriaturaNaoPertencerAoPerfil() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
 
-        assertSame(creature, result);
-    }
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.empty());
 
-    @Test
-    void findById_deveLancar404QuandoCriaturaNaoPertencerAoPerfil() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> service.findById(creatureId, profileId));
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.empty());
+                assertEquals(404, exception.getStatusCode().value());
+                verify(repository).findByIdAndStory_Profile_Id(creatureId, profileId);
+        }
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.findById(creatureId, profileId));
+        @Test
+        void update_deveAtualizarCriaturaPropria() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
 
-        assertEquals(404, exception.getStatusCode().value());
-    }
+                Story story = new Story();
+                story.setId(UUID.randomUUID());
 
-    @Test
-    void update_deveAtualizarCriaturaPropria() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
+                Creature existing = new Creature();
+                existing.setId(creatureId);
+                existing.setStory(story);
+                existing.setName("Nome antigo");
 
-        Story story = new Story();
-        story.setId(UUID.randomUUID());
+                Creature details = new Creature();
+                details.setName("Criatura atualizada");
 
-        Creature existing = new Creature();
-        existing.setId(creatureId);
-        existing.setStory(story);
-        existing.setName("Nome antigo");
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.of(existing));
 
-        Creature details = new Creature();
-        details.setName("Criatura atualizada");
+                when(repository.save(existing)).thenReturn(existing);
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.of(existing));
+                Creature result = service.update(creatureId, profileId, details);
 
-        when(repository.save(existing)).thenReturn(existing);
+                assertSame(existing, result);
+                assertEquals("Criatura atualizada", result.getName());
+                assertNotNull(result.getUpdatedAt());
 
-        Creature result = service.update(creatureId, profileId, details);
+                verify(repository).save(existing);
+        }
 
-        assertSame(existing, result);
-        assertEquals("Criatura atualizada", result.getName());
-        assertNotNull(result.getUpdatedAt());
+        @Test
+        void update_deveRejeitarMovimentacaoParaHistoriaAlheia() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
+                UUID otherStoryId = UUID.randomUUID();
 
-        verify(repository).save(existing);
-    }
+                Story ownStory = new Story();
+                ownStory.setId(UUID.randomUUID());
 
-    @Test
-    void update_deveRejeitarMovimentacaoParaHistoriaAlheia() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
-        UUID otherStoryId = UUID.randomUUID();
+                Story otherStoryReference = new Story();
+                otherStoryReference.setId(otherStoryId);
 
-        Story ownStory = new Story();
-        ownStory.setId(UUID.randomUUID());
+                Creature existing = new Creature();
+                existing.setId(creatureId);
+                existing.setStory(ownStory);
+                existing.setName("Nome original");
 
-        Story otherStoryReference = new Story();
-        otherStoryReference.setId(otherStoryId);
+                Creature details = new Creature();
+                details.setName("Nome alterado");
+                details.setStory(otherStoryReference);
 
-        Creature existing = new Creature();
-        existing.setId(creatureId);
-        existing.setStory(ownStory);
-        existing.setName("Nome original");
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.of(existing));
 
-        Creature details = new Creature();
-        details.setName("Nome alterado");
-        details.setStory(otherStoryReference);
+                when(storyRepository.findByIdAndProfileId(
+                                otherStoryId, profileId))
+                                .thenReturn(Optional.empty());
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.of(existing));
+                ResponseStatusException exception = assertThrows(
+                                ResponseStatusException.class,
+                                () -> service.update(creatureId, profileId, details));
 
-        when(storyRepository.findByIdAndProfileId(
-                otherStoryId, profileId))
-                .thenReturn(Optional.empty());
+                assertEquals(404, exception.getStatusCode().value());
+                assertEquals("Nome original", existing.getName());
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.update(creatureId, profileId, details));
+                verify(repository, never()).save(any(Creature.class));
+        }
 
-        assertEquals(404, exception.getStatusCode().value());
-        assertEquals("Nome original", existing.getName());
+        @Test
+        void delete_deveExcluirCriaturaPropria() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
 
-        verify(repository, never()).save(any(Creature.class));
-    }
+                Creature existing = new Creature();
+                existing.setId(creatureId);
 
-    @Test
-    void delete_deveExcluirCriaturaPropria() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.of(existing));
 
-        Creature existing = new Creature();
-        existing.setId(creatureId);
+                service.delete(creatureId, profileId);
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.of(existing));
+                verify(repository).delete(existing);
+        }
 
-        service.delete(creatureId, profileId);
+        @Test
+        void delete_naoDeveExcluirCriaturaDeOutroUsuario() {
+                UUID profileId = UUID.randomUUID();
+                UUID creatureId = UUID.randomUUID();
 
-        verify(repository).delete(existing);
-    }
+                when(repository.findByIdAndStory_Profile_Id(
+                                creatureId, profileId))
+                                .thenReturn(Optional.empty());
 
-    @Test
-    void delete_naoDeveExcluirCriaturaDeOutroUsuario() {
-        UUID profileId = UUID.randomUUID();
-        UUID creatureId = UUID.randomUUID();
+                assertThrows(
+                                ResponseStatusException.class,
+                                () -> service.delete(creatureId, profileId));
 
-        when(repository.findByIdAndStory_Profile_Id(
-                creatureId, profileId))
-                .thenReturn(Optional.empty());
+                verify(repository, never()).delete(any(Creature.class));
+        }
 
-        assertThrows(
-                ResponseStatusException.class,
-                () -> service.delete(creatureId, profileId));
+        @Test
+        void findByStoryId_deveVerificarPropriedadeAntesDeListar() {
+                UUID profileId = UUID.randomUUID();
+                UUID storyId = UUID.randomUUID();
 
-        verify(repository, never()).delete(any(Creature.class));
-    }
+                Story story = new Story();
+                story.setId(storyId);
 
-    @Test
-    void findByStoryId_deveVerificarPropriedadeAntesDeListar() {
-        UUID profileId = UUID.randomUUID();
-        UUID storyId = UUID.randomUUID();
+                List<Creature> expected = List.of(new Creature());
 
-        Story story = new Story();
-        story.setId(storyId);
+                when(storyRepository.findByIdAndProfileId(storyId, profileId))
+                                .thenReturn(Optional.of(story));
 
-        List<Creature> expected = List.of(new Creature());
+                when(repository.findByStoryIdAndStory_Profile_Id(
+                                storyId, profileId))
+                                .thenReturn(expected);
 
-        when(storyRepository.findByIdAndProfileId(storyId, profileId))
-                .thenReturn(Optional.of(story));
+                List<Creature> result = service.findByStoryId(storyId, profileId);
 
-        when(repository.findByStoryIdAndStory_Profile_Id(
-                storyId, profileId))
-                .thenReturn(expected);
-
-        List<Creature> result = service.findByStoryId(storyId, profileId);
-
-        assertEquals(expected, result);
-        verify(repository).findByStoryIdAndStory_Profile_Id(
-                storyId, profileId);
-    }
+                assertEquals(expected, result);
+                verify(repository).findByStoryIdAndStory_Profile_Id(
+                                storyId, profileId);
+        }
 }

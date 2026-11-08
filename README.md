@@ -102,6 +102,22 @@ O workspace recebe documentos com `revision` e `value`; revisões desatualizadas
 
 ## Testes
 
+Os testes unitários utilizam **JUnit e Mockito**. Todos os métodos de teste unitário dos serviços incluem stubbing explícito e verificação de mocks, conforme o requisito da atividade. O serviço testado permanece real.
+
+- `@Mock` e `@InjectMocks` fornecem dependências simuladas ao serviço; `when(...).thenReturn(...)` e `thenAnswer(...)` preparam respostas controladas.
+- `doNothing().when(...)` explicita os stubs de métodos sem retorno, como envio de e-mail e operações delegadas.
+- `verify(...)`, `never()` e `verifyNoInteractions(...)` conferem chamadas esperadas e a ausência de efeitos indevidos; `ArgumentCaptor` inspeciona os dados enviados à persistência.
+- `StoryStatusServiceTest` configura e verifica um mock estático do catálogo `StoryStatus.values()`, fechado ao terminar o teste.
+- Casos de validação que encerram a execução antes de consultar dependências foram agrupados com controles válidos da mesma operação. Após verificar o controle válido, o histórico de chamadas é limpo e o teste confirma que a entrada inválida não gera novas interações. As verificações de hash estão junto ao teste de emissão e persistência do token.
+
+Cada entrada dos testes parametrizados utiliza o mesmo preparo de stubs e as mesmas verificações de mocks. Os testes de integração mantêm seu propósito de validar componentes reais em conjunto.
+
+Para executar somente os testes unitários dos serviços, sem banco ou servidor:
+
+```powershell
+.\mvnw.cmd "-Dtest=*ServiceTest" test
+```
+
 Para executar os testes unitários e de integração com H2:
 
 ```powershell

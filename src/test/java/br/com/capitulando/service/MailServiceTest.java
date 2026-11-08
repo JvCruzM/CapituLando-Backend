@@ -28,6 +28,7 @@ class MailServiceTest {
 
     @Test
     void sendVerificationEmail_deveEnviarMensagemComLinkDeConfirmacao() {
+        doNothing().when(mailSender).send(any(SimpleMailMessage.class));
         service.sendVerificationEmail("writer@example.com", "verify-token-123");
 
         ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
@@ -42,6 +43,7 @@ class MailServiceTest {
 
     @Test
     void sendPasswordResetEmail_deveEnviarMensagemComLinkDeRedefinicao() {
+        doNothing().when(mailSender).send(any(SimpleMailMessage.class));
         service.sendPasswordResetEmail("writer@example.com", "reset-token-456");
 
         ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
@@ -55,7 +57,11 @@ class MailServiceTest {
     }
 
     @Test
-    void sendEmail_deveFalharQuandoEnderecoDeOrigemNaoEstiverConfigurado() {
+    void sendEmail_deveEnviarComRemetenteValidoERejeitarRemetenteVazio() {
+        doNothing().when(mailSender).send(any(SimpleMailMessage.class));
+        service.sendVerificationEmail("writer@example.com", "token");
+        verify(mailSender).send(any(SimpleMailMessage.class));
+        clearInvocations(mailSender);
         MailService serviceWithoutFrom = new MailService(mailSender, " ", "http://localhost:3000");
 
         assertThrows(MailSendException.class,

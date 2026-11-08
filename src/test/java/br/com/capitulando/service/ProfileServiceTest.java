@@ -88,6 +88,7 @@ class ProfileServiceTest {
 
         assertEquals(authenticatedUserId, result.getId());
         assertSame(user, result.getUser());
+        verify(repository).save(profile);
     }
 
     @Test

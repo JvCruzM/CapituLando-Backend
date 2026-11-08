@@ -161,8 +161,21 @@ class AccountServiceTest {
     }
 
     @Test
-    void resetPassword_deveRejeitarSenhaComMaisDe72BytesAntesDeConsumirToken() {
+    void resetPassword_deveAceitar72BytesERejeitar73SemConsumirOutroToken() {
+        User user = new User();
+        AuthToken token = new AuthToken();
+        token.setUser(user);
+        String allowedPassword = "a".repeat(72);
         String oversizedPassword = "a".repeat(73);
+        when(authTokenService.consume("reset-token", AuthTokenPurpose.PASSWORD_RESET)).thenReturn(token);
+        when(passwordEncoder.encode(allowedPassword)).thenReturn("hash-limite-aceito");
+
+        service.resetPassword("reset-token", allowedPassword);
+        assertEquals("hash-limite-aceito", user.getPasswordHash());
+        verify(authTokenService).consume("reset-token", AuthTokenPurpose.PASSWORD_RESET);
+        verify(passwordEncoder).encode(allowedPassword);
+        verify(userRepository).save(user);
+        clearInvocations(authTokenService, passwordEncoder, userRepository);
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.resetPassword("reset-token", oversizedPassword));

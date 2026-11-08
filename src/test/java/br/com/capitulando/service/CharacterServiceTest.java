@@ -157,6 +157,7 @@ class CharacterServiceTest {
                                 () -> service.findById(characterId, profileId));
 
                 assertEquals(404, exception.getStatusCode().value());
+                verify(repository).findByIdAndStory_Profile_Id(characterId, profileId);
         }
 
         @Test
