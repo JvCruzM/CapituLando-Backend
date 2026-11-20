@@ -15,7 +15,7 @@ class PostgresSchemaIntegrationTest extends WorkspaceBackupIntegrationTest {
 
     @Test
     void allMigrationsAppliedAndHibernateValidated() {
-        assertEquals(6, jdbc.queryForObject(
+        assertEquals(7, jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success = true and type = 'SQL'", Integer.class));
         // V5 is already applied in production; formatting changes also alter its checksum.
         assertEquals(1235354964, jdbc.queryForObject(
