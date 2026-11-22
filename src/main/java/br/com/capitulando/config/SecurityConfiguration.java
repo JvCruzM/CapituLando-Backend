@@ -26,7 +26,7 @@ public class SecurityConfiguration {
                                 .map(user -> org.springframework.security.core.userdetails.User
                                                 .withUsername(user.getEmail())
                                                 .password(user.getPasswordHash())
-                                                .disabled(!user.isEmailVerified())
+                                                .disabled(!user.isEmailVerified() || !user.isActive())
                                                 .authorities("ROLE_USER")
                                                 .build())
                                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado."));

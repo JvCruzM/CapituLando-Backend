@@ -58,6 +58,20 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void login_deveRejeitarContaInativaMesmoComSenhaCorretaEEmailConfirmado() {
+        User user = verifiedUserWithProfile();
+        user.setActive(false);
+        when(userRepository.findByEmailIgnoreCase("writer@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Senha123", "hash-senha")).thenReturn(true);
+
+        assertThrows(InvalidCredentialsException.class,
+                () -> service.login(new LoginRequest("writer@example.com", "Senha123")));
+
+        verifyNoInteractions(jwtService);
+        verify(userRepository).findByEmailIgnoreCase("writer@example.com");
+    }
+
+    @Test
     void login_deveRejeitarSenhaIncorreta() {
         User user = verifiedUserWithProfile();
         when(userRepository.findByEmailIgnoreCase("writer@example.com")).thenReturn(Optional.of(user));

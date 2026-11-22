@@ -56,7 +56,8 @@ class ChapterServiceTest {
                 });
 
                 ChapterResponse result = service.save(story.getId(), profileId,
-                                new ChapterRequest("  Primeiro capítulo  ", "Uma história começa aqui.", null, null));
+                                new ChapterRequest("  Primeiro capítulo  ", "Uma história começa aqui.", null, null,
+                                                0L));
 
                 assertEquals(story.getId(), result.storyId());
                 assertEquals(1, result.orderIndex());
@@ -74,7 +75,7 @@ class ChapterServiceTest {
                 when(storyRepository.lockOwned(storyId, profileId)).thenReturn(Optional.empty());
 
                 var error = assertThrows(ResponseStatusException.class, () -> service.save(storyId, profileId,
-                                new ChapterRequest("Capítulo", "Conteúdo", null, null)));
+                                new ChapterRequest("Capítulo", "Conteúdo", null, null, 0L)));
                 assertEquals(404, error.getStatusCode().value());
                 verifyNoInteractions(repository);
         }
@@ -93,7 +94,7 @@ class ChapterServiceTest {
 
                 ChapterResponse result = service.save(story.getId(), profileId,
                                 new ChapterRequest("Capítulo", "<p>Uma</p><p>história com quatro palavras</p>", null,
-                                                null));
+                                                null, 0L));
 
                 assertEquals(5, result.wordCount());
                 verify(repository).save(any(Chapter.class));
@@ -118,7 +119,7 @@ class ChapterServiceTest {
 
                 ChapterResponse result = service.update(story.getId(), chapterId, profileId,
                                 new ChapterRequest("Novo", "  uma   história\ncom palavras  ", null,
-                                                ChapterStatus.IN_REVIEW));
+                                                ChapterStatus.IN_REVIEW, 0L));
 
                 assertEquals("Novo", result.title());
                 assertEquals(4, result.wordCount());
@@ -137,7 +138,7 @@ class ChapterServiceTest {
                 when(repository.save(any(Chapter.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
                 var result = service.save(story.getId(), profileId,
-                                new ChapterRequest("Publicação", "Texto final", null, ChapterStatus.PUBLISHED));
+                                new ChapterRequest("Publicação", "Texto final", null, ChapterStatus.PUBLISHED, 0L));
 
                 assertEquals(8, result.orderIndex());
                 assertEquals(ChapterStatus.PUBLISHED, result.status());
@@ -155,7 +156,7 @@ class ChapterServiceTest {
 
                 service.save(story.getId(), profileId, new ChapterRequest("Seguro",
                                 "<p onclick=\"alert(1)\">Olá <strong>mundo</strong></p><script>alert(1)</script>",
-                                2, ChapterStatus.DRAFT));
+                                2, ChapterStatus.DRAFT, 0L));
 
                 var captor = ArgumentCaptor.forClass(Chapter.class);
                 verify(repository).save(captor.capture());
@@ -174,7 +175,7 @@ class ChapterServiceTest {
                 when(repository.save(any(Chapter.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
                 var result = service.save(story.getId(), profileId,
-                                new ChapterRequest("Vazio", content, 1, null));
+                                new ChapterRequest("Vazio", content, 1, null, 0L));
 
                 assertEquals(0, result.wordCount());
                 verify(repository).save(any(Chapter.class));
@@ -198,7 +199,7 @@ class ChapterServiceTest {
                 when(repository.save(chapter)).thenReturn(chapter);
 
                 var result = service.update(story.getId(), chapter.getId(), profileId,
-                                new ChapterRequest("Revisado", "Novo texto", null, ChapterStatus.PUBLISHED));
+                                new ChapterRequest("Revisado", "Novo texto", null, ChapterStatus.PUBLISHED, 0L));
 
                 assertEquals(publication, result.publishedAt());
                 assertEquals(3, result.orderIndex());
@@ -219,7 +220,7 @@ class ChapterServiceTest {
                 when(repository.save(chapter)).thenReturn(chapter);
 
                 var result = service.update(story.getId(), chapter.getId(), profileId,
-                                new ChapterRequest("Publicado", "Texto final", 4, ChapterStatus.PUBLISHED));
+                                new ChapterRequest("Publicado", "Texto final", 4, ChapterStatus.PUBLISHED, 0L));
 
                 assertNotNull(result.publishedAt());
                 assertEquals(ChapterStatus.PUBLISHED, result.status());
@@ -237,10 +238,33 @@ class ChapterServiceTest {
 
                 var error = assertThrows(ResponseStatusException.class,
                                 () -> service.update(storyId, chapterId, profileId,
-                                                new ChapterRequest("Alterado", "Texto", null, null)));
+                                                new ChapterRequest("Alterado", "Texto", null, null, 0L)));
 
                 assertEquals(404, error.getStatusCode().value());
                 verify(repository, never()).save(any());
+        }
+
+        @Test
+        void update_deveRecusarRevisaoAusenteOuDesatualizadaSemAlterarTexto() {
+                UUID owner = UUID.randomUUID();
+                Story story = story(owner);
+                Chapter chapter = new Chapter();
+                chapter.setId(UUID.randomUUID());
+                chapter.setStory(story);
+                chapter.setContent("Texto original");
+                when(repository.findByIdAndStoryIdAndStoryProfileId(chapter.getId(), story.getId(), owner))
+                                .thenReturn(Optional.of(chapter));
+
+                for (Long revision : new Long[] { null, 1L }) {
+                        var error = assertThrows(ResponseStatusException.class,
+                                        () -> service.update(story.getId(), chapter.getId(), owner,
+                                                        new ChapterRequest("Outro", "Texto antigo", null, null,
+                                                                        revision)));
+                        assertEquals(409, error.getStatusCode().value());
+                        assertEquals("Texto original", chapter.getContent());
+                }
+                verify(repository, never()).save(any());
+                verify(repository, never()).flush();
         }
 
         @Test

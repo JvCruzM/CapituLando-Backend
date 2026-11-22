@@ -57,6 +57,10 @@ public class AuthenticationService {
             throw new InvalidCredentialsException();
         }
 
+        if (!user.isActive()) {
+            throw new InvalidCredentialsException();
+        }
+
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifiedException();
         }

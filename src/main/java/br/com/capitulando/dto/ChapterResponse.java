@@ -6,14 +6,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record ChapterResponse(
-                UUID id,
-                UUID storyId,
-                Integer orderIndex,
-                String title,
-                String content,
-                Integer wordCount,
-                ChapterStatus status,
-                Instant publishedAt,
-                Instant createdAt,
-                Instant updatedAt) {
+        UUID id,
+        UUID storyId,
+        Integer orderIndex,
+        String title,
+        String content,
+        Integer wordCount,
+        ChapterStatus status,
+        Instant publishedAt,
+        Instant createdAt,
+        Instant updatedAt,
+        long revision) {
 }

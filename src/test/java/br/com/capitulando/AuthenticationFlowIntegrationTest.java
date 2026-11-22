@@ -31,102 +31,120 @@ import static org.hamcrest.Matchers.containsString;
 @ActiveProfiles("test")
 class AuthenticationFlowIntegrationTest {
 
-    private static final String PASSWORD = "CorrectPassword123!";
-    private static final Pattern ACCESS_TOKEN_PATTERN = Pattern
-            .compile("\\\"accessToken\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
+        private static final String PASSWORD = "CorrectPassword123!";
+        private static final Pattern ACCESS_TOKEN_PATTERN = Pattern
+                        .compile("\\\"accessToken\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+        @Autowired
+        private UserRepository userRepository;
 
-    @Autowired
-    private ProfileRepository profileRepository;
+        @Autowired
+        private ProfileRepository profileRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+        @Autowired
+        private PasswordEncoder passwordEncoder;
 
-    @Test
-    void loginReturnsJwtForVerifiedAccountAndJwtOpensMeEndpoint() throws Exception {
-        Account account = createAccount(true);
+        @Test
+        void loginReturnsJwtForVerifiedAccountAndJwtOpensMeEndpoint() throws Exception {
+                Account account = createAccount(true);
 
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(loginBody(account.email(), PASSWORD)))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("\"tokenType\":\"Bearer\"")))
-                .andExpect(content().string(containsString("\"emailVerified\":true")))
-                .andReturn();
+                MvcResult loginResult = mockMvc.perform(post("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(loginBody(account.email(), PASSWORD)))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("\"tokenType\":\"Bearer\"")))
+                                .andExpect(content().string(containsString("\"emailVerified\":true")))
+                                .andReturn();
 
-        String token = extractAccessToken(loginResult.getResponse().getContentAsString(StandardCharsets.UTF_8));
+                String token = extractAccessToken(loginResult.getResponse().getContentAsString(StandardCharsets.UTF_8));
 
-        mockMvc.perform(get("/auth/me")
-                .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString(account.email())))
-                .andExpect(content().string(containsString(account.username())))
-                .andExpect(content().string(containsString("\"emailVerified\":true")));
-    }
+                mockMvc.perform(get("/auth/me")
+                                .header("Authorization", "Bearer " + token))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString(account.email())))
+                                .andExpect(content().string(containsString(account.username())))
+                                .andExpect(content().string(containsString("\"emailVerified\":true")));
+        }
 
-    @Test
-    void loginRejectsIncorrectPassword() throws Exception {
-        Account account = createAccount(true);
+        @Test
+        void inactiveAccountCannotLoginOrUsePreviouslyIssuedJwt() throws Exception {
+                Account account = createAccount(true);
+                String token = extractAccessToken(mockMvc.perform(post("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON).content(loginBody(account.email(), PASSWORD)))
+                                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+                User user = userRepository.findByEmailIgnoreCase(account.email()).orElseThrow();
+                user.setActive(false);
+                userRepository.saveAndFlush(user);
 
-        mockMvc.perform(post("/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(loginBody(account.email(), "WrongPassword123!")))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().string(containsString("Email ou senha inválidos.")));
-    }
+                mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                                .content(loginBody(account.email(), PASSWORD))).andExpect(status().isUnauthorized());
+                mockMvc.perform(get("/auth/me").header("Authorization", "Bearer " + token))
+                                .andExpect(status().isUnauthorized());
+                mockMvc.perform(get("/stories").header("Authorization", "Bearer " + token))
+                                .andExpect(status().isUnauthorized());
+        }
 
-    @Test
-    void loginRejectsAccountWithoutVerifiedEmail() throws Exception {
-        Account account = createAccount(false);
+        @Test
+        void loginRejectsIncorrectPassword() throws Exception {
+                Account account = createAccount(true);
 
-        mockMvc.perform(post("/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(loginBody(account.email(), PASSWORD)))
-                .andExpect(status().isForbidden())
-                .andExpect(content().string(containsString("Confirme seu email antes de entrar.")));
-    }
+                mockMvc.perform(post("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(loginBody(account.email(), "WrongPassword123!")))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(content().string(containsString("Email ou senha inválidos.")));
+        }
 
-    @Test
-    void meEndpointRejectsRequestsWithoutJwt() throws Exception {
-        mockMvc.perform(get("/auth/me"))
-                .andExpect(status().isUnauthorized());
-    }
+        @Test
+        void loginRejectsAccountWithoutVerifiedEmail() throws Exception {
+                Account account = createAccount(false);
 
-    private Account createAccount(boolean emailVerified) {
-        String unique = UUID.randomUUID().toString();
-        String email = "auth-test-" + unique + "@example.com";
-        String username = "writer-" + unique;
+                mockMvc.perform(post("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(loginBody(account.email(), PASSWORD)))
+                                .andExpect(status().isForbidden())
+                                .andExpect(content().string(containsString("Confirme seu email antes de entrar.")));
+        }
 
-        User user = new User();
-        user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(PASSWORD));
-        user.setEmailVerified(emailVerified);
-        User savedUser = userRepository.saveAndFlush(user);
+        @Test
+        void meEndpointRejectsRequestsWithoutJwt() throws Exception {
+                mockMvc.perform(get("/auth/me"))
+                                .andExpect(status().isUnauthorized());
+        }
 
-        Profile profile = new Profile();
-        profile.setUser(savedUser);
-        profile.setUsername(username);
-        profile.setDisplayName("Integration Test Writer");
-        profileRepository.saveAndFlush(profile);
+        private Account createAccount(boolean emailVerified) {
+                String unique = UUID.randomUUID().toString();
+                String email = "auth-test-" + unique + "@example.com";
+                String username = "writer-" + unique;
 
-        return new Account(savedUser.getEmail(), username);
-    }
+                User user = new User();
+                user.setEmail(email);
+                user.setPasswordHash(passwordEncoder.encode(PASSWORD));
+                user.setEmailVerified(emailVerified);
+                User savedUser = userRepository.saveAndFlush(user);
 
-    private String loginBody(String email, String password) {
-        return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
-    }
+                Profile profile = new Profile();
+                profile.setUser(savedUser);
+                profile.setUsername(username);
+                profile.setDisplayName("Integration Test Writer");
+                profileRepository.saveAndFlush(profile);
 
-    private String extractAccessToken(String responseBody) {
-        Matcher matcher = ACCESS_TOKEN_PATTERN.matcher(responseBody);
-        assertTrue(matcher.find(), "A resposta do login deveria conter accessToken.");
-        return matcher.group(1);
-    }
+                return new Account(savedUser.getEmail(), username);
+        }
 
-    private record Account(String email, String username) {
-    }
+        private String loginBody(String email, String password) {
+                return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
+        }
+
+        private String extractAccessToken(String responseBody) {
+                Matcher matcher = ACCESS_TOKEN_PATTERN.matcher(responseBody);
+                assertTrue(matcher.find(), "A resposta do login deveria conter accessToken.");
+                return matcher.group(1);
+        }
+
+        private record Account(String email, String username) {
+        }
 }

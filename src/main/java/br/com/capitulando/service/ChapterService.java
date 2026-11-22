@@ -62,6 +62,9 @@ public class ChapterService {
 
     public ChapterResponse update(UUID storyId, UUID chapterId, UUID profileId, ChapterRequest request) {
         Chapter existing = findOwnedChapter(storyId, chapterId, profileId);
+        if (request.revision() == null || request.revision() != existing.getRevision())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Este capítulo foi alterado em outra sessão ou sua cópia não tem revisão. Seu texto foi preservado; carregue a versão atual ou salve sua cópia como novo rascunho.");
         existing.setOrderIndex(request.orderIndex() == null ? existing.getOrderIndex() : request.orderIndex());
         existing.setTitle(request.title().trim());
         existing.setContent(clean(request.content()));
@@ -74,7 +77,9 @@ public class ChapterService {
         }
         existing.setUpdatedAt(Instant.now());
 
-        return toResponse(repository.save(existing));
+        Chapter saved = repository.save(existing);
+        repository.flush();
+        return toResponse(saved);
     }
 
     public void delete(UUID storyId, UUID chapterId, UUID profileId) {
@@ -128,6 +133,7 @@ public class ChapterService {
                 chapter.getStatus(),
                 chapter.getPublishedAt(),
                 chapter.getCreatedAt(),
-                chapter.getUpdatedAt());
+                chapter.getUpdatedAt(),
+                chapter.getRevision());
     }
 }

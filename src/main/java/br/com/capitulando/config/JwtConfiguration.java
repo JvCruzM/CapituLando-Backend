@@ -68,6 +68,7 @@ public class JwtConfiguration {
                 }
 
                 return userRepository.findById(userId)
+                        .filter(user -> user.isActive())
                         .filter(user -> user.isEmailVerified())
                         .filter(user -> user.getTokenVersion() == tokenVersion.intValue())
                         .map(user -> OAuth2TokenValidatorResult.success())

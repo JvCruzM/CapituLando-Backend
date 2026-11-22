@@ -59,6 +59,91 @@ class WorkspaceBackupIntegrationTest {
         }
 
         @Test
+        void chapterRevisionsRejectStaleAndMissingVersionsAndSurviveBackup() throws Exception {
+                var a = account();
+                String book = story(a);
+                var chapter = request(a, post("/stories/" + book + "/chapters").content(
+                                "{\"title\":\"Primeiro\",\"content\":\"Original\"}"), 201);
+                String path = "/stories/" + book + "/chapters/" + chapter.path("id").asString();
+                assertEquals(0, chapter.path("revision").asLong());
+                var saved = request(a, put(path).content(
+                                "{\"title\":\"Primeiro\",\"content\":\"Nova versão\",\"revision\":0}"), 200);
+                assertEquals(1, saved.path("revision").asLong());
+                request(a, put(path).content("{\"title\":\"Antigo\",\"content\":\"Perdido\",\"revision\":0}"), 409);
+                request(a, put(path).content("{\"title\":\"Sem revisão\"}"), 409);
+                assertEquals("Nova versão", request(a, get(path), 200).path("content").asString());
+                var backup = request(a, get("/backup"), 200);
+                request(a, post("/backup").content(backup.toString()), 204);
+                String restoredBook = request(a, get("/stories"), 200).get(0).path("id").asString();
+                var restored = request(a, get("/stories/" + restoredBook + "/chapters"), 200).get(0);
+                assertEquals("Nova versão", restored.path("content").asString());
+                assertEquals(0, restored.path("revision").asLong());
+        }
+
+        @Test
+        void simultaneousChapterUpdatesAllowOnlyOneWriter() throws Exception {
+                var a = account();
+                String book = story(a);
+                String chapter = request(a, post("/stories/" + book + "/chapters").content(
+                                "{\"title\":\"Concorrência\"}"), 201).path("id").asString();
+                String path = "/stories/" + book + "/chapters/" + chapter;
+                ExecutorService executor = Executors.newFixedThreadPool(2);
+                CountDownLatch gate = new CountDownLatch(1);
+                try {
+                        List<Future<Integer>> futures = new ArrayList<>();
+                        for (String text : List.of("Sessão A", "Sessão B")) {
+                                futures.add(executor.submit(() -> {
+                                        if (!gate.await(10, TimeUnit.SECONDS))
+                                                throw new IllegalStateException("Timeout");
+                                        return mvc.perform(put(path).header("Authorization", "Bearer " + a.token())
+                                                        .contentType("application/json")
+                                                        .content("{\"title\":\"Concorrência\",\"content\":\"" + text
+                                                                        + "\",\"revision\":0}"))
+                                                        .andReturn().getResponse().getStatus();
+                                }));
+                        }
+                        gate.countDown();
+                        List<Integer> statuses = new ArrayList<>();
+                        for (Future<Integer> future : futures)
+                                statuses.add(future.get(15, TimeUnit.SECONDS));
+                        Collections.sort(statuses);
+                        assertEquals(List.of(200, 409), statuses);
+                        assertEquals(1, request(a, get(path), 200).path("revision").asLong());
+                } finally {
+                        executor.shutdownNow();
+                }
+        }
+
+        @Test
+        void backupRejectsCyclicMissingAndForeignParentsWithoutChangingCurrentData() throws Exception {
+                var a = account();
+                String book = story(a);
+                String otherBook = story(a);
+                String root = request(a, post("/world/locations").content(
+                                "{\"name\":\"Raiz\",\"story\":{\"id\":\"" + book + "\"}}"), 201).path("id").asString();
+                String child = request(a, post("/world/locations").content(
+                                "{\"name\":\"Filho\",\"story\":{\"id\":\"" + book + "\"},\"parentLocation\":{\"id\":\""
+                                                + root + "\"}}"),
+                                201).path("id").asString();
+                String other = request(a, post("/world/locations").content(
+                                "{\"name\":\"Outro\",\"story\":{\"id\":\"" + otherBook + "\"}}"), 201).path("id")
+                                .asString();
+                var original = request(a, get("/backup"), 200);
+                for (String invalidParent : List.of(root, child, other, UUID.randomUUID().toString())) {
+                        var backup = mapper.treeToValue(original,
+                                        br.com.capitulando.service.BackupService.Backup.class);
+                        var row = backup.records().get("Location").stream()
+                                        .filter(location -> root.equals(location.get("id"))).findFirst().orElseThrow();
+                        row.put("parentLocation", Map.of("id", invalidParent));
+                        request(a, post("/backup").content(mapper.writeValueAsString(backup)), 400);
+                        var unchanged = request(a, get("/world/locations?storyId=" + book), 200);
+                        assertEquals(2, unchanged.size());
+                        var exported = request(a, get("/backup"), 200);
+                        assertEquals(original.path("records"), exported.path("records"));
+                }
+        }
+
+        @Test
         void workspaceIsPrivateAndRejectsForeignStoriesAndStaleRevisions() throws Exception {
                 var a = account();
                 var b = account();

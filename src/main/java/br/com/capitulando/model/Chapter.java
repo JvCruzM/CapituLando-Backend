@@ -25,6 +25,10 @@ public class Chapter {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @jakarta.persistence.Version
+    @Column(nullable = false)
+    private long revision;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "story_id", nullable = false)
     private Story story;
@@ -69,6 +73,10 @@ public class Chapter {
 
     public UUID getId() {
         return id;
+    }
+
+    public long getRevision() {
+        return revision;
     }
 
     public void setId(UUID id) {

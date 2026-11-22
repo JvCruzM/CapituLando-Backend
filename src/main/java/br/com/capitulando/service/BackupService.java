@@ -80,6 +80,7 @@ public class BackupService {
             supportedTypes.add(type.getSimpleName());
         if (!backup.records().keySet().equals(supportedTypes))
             throw new IllegalArgumentException("O backup está incompleto ou contém registros desconhecidos.");
+        validateLocationHierarchy(backup.records().get("Location"));
         lock(owner);
         clear(owner);
         Map<String, Object> references = new HashMap<>();
@@ -92,6 +93,7 @@ public class BackupService {
                     Object entity = type.getDeclaredConstructor().newInstance();
                     for (Field field : type.getDeclaredFields()) {
                         if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.getName().equals("id")
+                                || field.isAnnotationPresent(Version.class)
                                 || field.isAnnotationPresent(org.hibernate.annotations.Formula.class))
                             continue;
                         field.setAccessible(true);
@@ -165,10 +167,13 @@ public class BackupService {
                 object.put("projectId", target);
                 if (value.hasNonNull("chapterId")) {
                     Object chapter = references.get("Chapter:" + value.path("chapterId").asString());
-                    if (chapter != null)
+                    if (chapter != null) {
                         object.put("chapterId", ((Chapter) chapter).getId().toString());
-                    else
+                        object.put("chapterRevision", ((Chapter) chapter).getRevision());
+                    } else {
                         object.remove("chapterId");
+                        object.remove("chapterRevision");
+                    }
                 }
                 value = object;
             }
@@ -195,6 +200,44 @@ public class BackupService {
                 em.remove(row);
         }
         em.flush();
+    }
+
+    private void validateLocationHierarchy(List<Map<String, Object>> locations) {
+        Map<UUID, UUID> parents = new HashMap<>();
+        Map<UUID, UUID> stories = new HashMap<>();
+        for (Map<String, Object> location : locations) {
+            JsonNode node = mapper.valueToTree(location);
+            UUID id = backupId(node.path("id"));
+            if (parents.containsKey(id))
+                throw new IllegalArgumentException("O backup contém identificadores de locais repetidos.");
+            stories.put(id, backupId(node.path("story").path("id")));
+            parents.put(id, node.hasNonNull("parentLocation")
+                    ? backupId(node.path("parentLocation").path("id"))
+                    : null);
+        }
+        for (var entry : parents.entrySet()) {
+            UUID parent = entry.getValue();
+            if (parent != null && (!parents.containsKey(parent)
+                    || !stories.get(entry.getKey()).equals(stories.get(parent))))
+                throw new IllegalArgumentException("O backup contém um local pai inexistente ou de outra história.");
+        }
+        Set<UUID> validated = new HashSet<>();
+        for (UUID id : parents.keySet()) {
+            Set<UUID> path = new HashSet<>();
+            UUID current = id;
+            while (current != null && !validated.contains(current)) {
+                if (!path.add(current))
+                    throw new IllegalArgumentException("O backup contém um ciclo na hierarquia de locais.");
+                current = parents.get(current);
+            }
+            validated.addAll(path);
+        }
+    }
+
+    private UUID backupId(JsonNode value) {
+        if (!value.isString())
+            throw new IllegalArgumentException("O backup contém um identificador de local inválido.");
+        return UUID.fromString(value.asString());
     }
 
     private List<?> owned(Class<?> type, UUID owner) {
