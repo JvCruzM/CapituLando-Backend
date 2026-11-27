@@ -17,19 +17,25 @@ public class WorkspaceService {
             "writing");
     private final EntityManager em;
     private final ObjectMapper mapper;
+    private final RelationalCollections collections;
 
     public WorkspaceService(EntityManager em, ObjectMapper mapper) {
         this.em = em;
         this.mapper = mapper;
+        this.collections = new RelationalCollections(em, mapper);
     }
 
     public record Document(long revision, JsonNode value) {
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Map<String, Document> read(UUID userId) {
         Map<String, Document> result = new HashMap<>();
         for (String section : SECTIONS) {
+            if (RelationalCollections.supports(section)) {
+                result.put(section, collections.read(userId, section));
+                continue;
+            }
             WorkspaceSection row = em.find(WorkspaceSection.class, userId + ":" + section);
             result.put(section, row == null ? new Document(0, defaultValue(section, userId))
                     : new Document(row.getRevision(), mapper.readTree(row.getContent())));
@@ -51,8 +57,9 @@ public class WorkspaceService {
         if (em.find(br.com.capitulando.model.User.class, userId, LockModeType.PESSIMISTIC_WRITE) == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conta não encontrada.");
         String id = userId + ":" + section;
-        WorkspaceSection row = em.find(WorkspaceSection.class, id);
-        long revision = row == null ? 0 : row.getRevision();
+        WorkspaceSection row = RelationalCollections.supports(section) ? null : em.find(WorkspaceSection.class, id);
+        long revision = RelationalCollections.supports(section) ? collections.revision(userId, section)
+                : row == null ? 0 : row.getRevision();
         if (revision != input.revision())
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Os dados foram alterados em outra sessão. Recarregue antes de tentar novamente.");
@@ -61,7 +68,7 @@ public class WorkspaceService {
             for (JsonNode item : input.value()) {
                 if (!item.isObject() || !item.hasNonNull("id") || !ids.add(item.get("id").asString()))
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registro inválido ou repetido.");
-                if (!section.equals("goals")) {
+                if ((!section.equals("goals") && !section.equals("ideas")) || item.hasNonNull("projectId")) {
                     try {
                         UUID storyId = UUID.fromString(item.path("projectId").asString());
                         var story = em.find(br.com.capitulando.model.Story.class, storyId);
@@ -71,11 +78,15 @@ public class WorkspaceService {
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                                 "Selecione uma história da sua conta.");
                     }
-                } else if (item.path("current").asInt(-1) < 0 || item.path("target").asInt(0) <= 0) {
+                }
+                if (section.equals("goals")
+                        && (item.path("current").asInt(-1) < 0 || item.path("target").asInt(0) <= 0)) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A meta precisa ter valores válidos.");
                 }
             }
         }
+        if (RelationalCollections.supports(section))
+            return collections.write(userId, section, input);
         if (row == null) {
             row = new WorkspaceSection();
             row.setId(id);
@@ -102,7 +113,10 @@ public class WorkspaceService {
 
     @Transactional
     public void removeStory(UUID owner, UUID storyId) {
-        for (String section : List.of("ideas", "concepts", "events")) {
+        for (String type : List.of("Idea", "Goal"))
+            em.createQuery("delete from " + type + " e where e.profile.id=:owner and e.story.id=:story")
+                    .setParameter("owner", owner).setParameter("story", storyId).executeUpdate();
+        for (String section : List.of("concepts", "events")) {
             WorkspaceSection row = em.find(WorkspaceSection.class, owner + ":" + section);
             if (row == null)
                 continue;

@@ -147,7 +147,7 @@ class WorkspaceServiceTest {
         var story = new Story();
         story.setProfile(profile);
         when(em.find(User.class, owner, LockModeType.PESSIMISTIC_WRITE)).thenReturn(new User());
-        when(em.find(WorkspaceSection.class, owner + ":ideas")).thenReturn(null);
+        when(em.find(br.com.capitulando.model.CollectionRevision.class, owner + ":ideas")).thenReturn(null);
         when(em.find(Story.class, storyId)).thenReturn(story);
         var input = document(0, "[{\"id\":\"i1\",\"content\":\"Ideia\",\"projectId\":\"" + storyId + "\"}]");
 
@@ -159,6 +159,11 @@ class WorkspaceServiceTest {
 
     @Test
     void read_deveRetornarValoresPadraoParaContaSemDocumentos() {
+        var query = mock(jakarta.persistence.Query.class);
+        when(em.createQuery(anyString())).thenReturn(query);
+        when(query.setParameter(eq("owner"), eq(owner))).thenReturn(query);
+        when(query.getResultList()).thenReturn(java.util.List.of());
+        when(em.find(eq(br.com.capitulando.model.CollectionRevision.class), anyString())).thenReturn(null);
         when(em.find(eq(WorkspaceSection.class), anyString())).thenReturn(null);
         when(em.find(Profile.class, owner)).thenReturn(null);
         var result = service.read(owner);
@@ -170,7 +175,7 @@ class WorkspaceServiceTest {
         }
         assertTrue(result.get("ideas").value().isArray());
         assertTrue(result.get("settings").value().isObject());
-        verify(em, times(WorkspaceService.SECTIONS.size())).find(eq(WorkspaceSection.class), anyString());
+        verify(em, times(WorkspaceService.SECTIONS.size() - 2)).find(eq(WorkspaceSection.class), anyString());
         verify(em).find(Profile.class, owner);
         verify(em, never()).persist(any());
     }
@@ -179,7 +184,11 @@ class WorkspaceServiceTest {
     void removeStory_devePreservarRegistrosDeOutrosLivros() {
         UUID removedStory = UUID.randomUUID();
         UUID keptStory = UUID.randomUUID();
-        var row = row("ideas", 2, "[{\"id\":\"remover\",\"projectId\":\"" + removedStory
+        var query = mock(jakarta.persistence.Query.class);
+        when(em.createQuery(anyString())).thenReturn(query);
+        when(query.setParameter(eq("owner"), eq(owner))).thenReturn(query);
+        when(query.setParameter(eq("story"), eq(removedStory))).thenReturn(query);
+        var row = row("concepts", 2, "[{\"id\":\"remover\",\"projectId\":\"" + removedStory
                 + "\"},{\"id\":\"manter\",\"projectId\":\"" + keptStory + "\"}]");
         when(em.find(WorkspaceSection.class, row.getId())).thenReturn(row);
 

@@ -305,4 +305,45 @@ class WorkspaceBackupIntegrationTest {
                         assertTrue(location.hasNonNull("id"));
                 request(a, post("/backup").content(Objects.requireNonNull(exported.toString())), 204);
         }
+
+        @Autowired
+        org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+        @Test
+        void collectionsUseOwnTablesAndImportLegacyBackupWithoutCopies() throws Exception {
+                var a = account();
+                String book = story(a);
+                var backup = (tools.jackson.databind.node.ObjectNode) request(a, get("/backup"), 200);
+                var documents = (tools.jackson.databind.node.ObjectNode) backup.get("workspace");
+                documents.set("ideas",
+                                mapper.readTree("{\"revision\":0,\"value\":[{\"id\":\"legacy_idea\",\"projectId\":\""
+                                                + book + "\",\"content\":\"Ideia antiga\",\"category\":\"Mundo\"}]}"));
+                documents.set("goals", mapper
+                                .readTree("{\"revision\":0,\"value\":[{\"id\":\"legacy_goal\",\"title\":\"Escrever\","
+                                                + "\"unit\":\"palavras\",\"current\":400,\"target\":500,\"completed\":false}]}"));
+                request(a, post("/backup").content(backup.toString()), 204);
+                assertEquals(1, jdbc.queryForObject("select count(*) from ideas where profile_id=?", Integer.class,
+                                a.id()));
+                assertEquals(1, jdbc.queryForObject("select count(*) from goals where profile_id=?", Integer.class,
+                                a.id()));
+                assertEquals(0, jdbc.queryForObject("select count(*) from workspace_sections where id in (?,?)",
+                                Integer.class, a.id() + ":ideas", a.id() + ":goals"));
+                assertEquals("Mundo", jdbc.queryForObject("select category from ideas where profile_id=?", String.class,
+                                a.id()));
+                var current = request(a, get("/workspace"), 200);
+                assertEquals("legacy_idea", current.path("ideas").path("value").get(0).path("id").asString());
+                assertEquals(400, current.path("goals").path("value").get(0).path("current").asInt());
+                var canonical = request(a, get("/backup"), 200);
+                assertFalse(canonical.path("workspace").has("ideas"));
+                assertFalse(canonical.path("workspace").has("goals"));
+                request(a, post("/backup").content(canonical.toString()), 204);
+                assertEquals(1, request(a, get("/workspace"), 200).path("ideas").path("value").size());
+                assertEquals(1, request(a, get("/workspace"), 200).path("goals").path("value").size());
+                String restoredBook = request(a, get("/stories"), 200).get(0).path("id").asString();
+                request(a, delete("/stories/" + restoredBook), 204);
+                assertEquals(0, jdbc.queryForObject("select count(*) from ideas where profile_id=?", Integer.class,
+                                a.id()));
+                assertEquals(1, jdbc.queryForObject("select count(*) from goals where profile_id=?", Integer.class,
+                                a.id()));
+        }
 }

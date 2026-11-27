@@ -60,7 +60,10 @@ public class BackupService {
             }
             records.put(type.getSimpleName(), rows);
         }
-        return new Backup(1, Instant.now(), records, workspace.read(owner));
+        var documents = workspace.read(owner);
+        documents.remove("ideas");
+        documents.remove("goals");
+        return new Backup(1, Instant.now(), records, documents);
     }
 
     @Transactional
@@ -177,7 +180,18 @@ public class BackupService {
                 }
                 value = object;
             }
-            workspace.save(owner, section, new WorkspaceService.Document(0, value));
+            if (RelationalCollections.supports(section)) {
+                var current = workspace.read(owner).get(section);
+                var merged = new LinkedHashMap<String, JsonNode>();
+                for (JsonNode item : current.value())
+                    merged.put(item.path("id").asString(), item);
+                for (JsonNode item : value)
+                    merged.put(item.path("id").asString(), item);
+                var combined = mapper.createArrayNode();
+                merged.values().forEach(combined::add);
+                workspace.save(owner, section, new WorkspaceService.Document(current.revision(), combined));
+            } else
+                workspace.save(owner, section, new WorkspaceService.Document(0, value));
         }
         em.flush();
     }
@@ -194,6 +208,17 @@ public class BackupService {
             for (Object entity : owned(type, owner))
                 em.remove(entity);
         em.flush();
+        for (String section : List.of("ideas", "goals")) {
+            var row = em.find(CollectionRevision.class, owner + ":" + section);
+            if (row == null) {
+                row = new CollectionRevision();
+                row.setId(owner + ":" + section);
+                row.setProfileId(owner);
+                row.setSection(section);
+                em.persist(row);
+            }
+            row.setRevision(row.getRevision() + 1);
+        }
         for (String section : WorkspaceService.SECTIONS) {
             var row = em.find(WorkspaceSection.class, owner + ":" + section);
             if (row != null)

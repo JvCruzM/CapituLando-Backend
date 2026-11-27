@@ -45,6 +45,8 @@ public class WorldService {
 
     public Map<String, Object> save(String kind, UUID owner, UUID id, JsonNode input) {
         Class<?> type = type(kind);
+        if (Set.of(Goal.class, Idea.class).contains(type))
+            em.find(User.class, owner, LockModeType.PESSIMISTIC_WRITE);
         try {
             Object entity = id == null ? type.getDeclaredConstructor().newInstance() : owned(type, id, owner);
             UUID storyId = input.path("story").hasNonNull("id")
@@ -65,7 +67,7 @@ public class WorldService {
                     continue;
                 field.setAccessible(true);
                 String name = field.getName();
-                if (Set.of("id", "createdAt", "updatedAt").contains(name))
+                if (Set.of("id", "clientId", "createdAt", "updatedAt").contains(name))
                     continue;
                 if (field.getType() == Profile.class) {
                     field.set(entity, em.find(Profile.class, owner));
@@ -137,7 +139,10 @@ public class WorldService {
     }
 
     public void delete(String kind, UUID owner, UUID id) {
-        em.remove(owned(type(kind), id, owner));
+        Class<?> type = type(kind);
+        if (Set.of(Goal.class, Idea.class).contains(type))
+            em.find(User.class, owner, LockModeType.PESSIMISTIC_WRITE);
+        em.remove(owned(type, id, owner));
         em.flush();
     }
 

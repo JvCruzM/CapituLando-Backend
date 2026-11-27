@@ -42,12 +42,23 @@ public class Idea {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Size(max = 100)
+    @Column(name = "client_id", nullable = false, length = 100)
+    private String clientId;
+    @Column(name = "sort_order", nullable = false)
+    private Integer sortOrder = 0;
+    @Size(max = 100)
+    @Column(name = "category", length = 100)
+    private String category;
+
     public Idea() {
     }
 
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
+        if (clientId == null)
+            clientId = id == null ? UUID.randomUUID().toString() : id.toString();
         if (createdAt == null) {
             createdAt = now;
         }
@@ -105,5 +116,29 @@ public class Idea {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getClientId() {
+        return clientId;
+    }
+
+    public void setClientId(String value) {
+        clientId = value;
+    }
+
+    public Integer getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(Integer value) {
+        sortOrder = value;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String value) {
+        category = value;
     }
 }
