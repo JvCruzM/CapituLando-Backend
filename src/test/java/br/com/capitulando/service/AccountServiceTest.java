@@ -83,11 +83,14 @@ class AccountServiceTest {
         user.setEmailVerified(false);
         AuthToken token = new AuthToken();
         token.setUser(user);
+        when(authTokenService.hash("valid-token")).thenReturn("token-hash");
+        when(userRepository.lockByTokenHash("token-hash")).thenReturn(Optional.of(user));
         when(authTokenService.consume("valid-token", AuthTokenPurpose.EMAIL_VERIFICATION)).thenReturn(token);
 
         service.verifyEmail("valid-token");
 
         assertTrue(user.isEmailVerified());
+        verify(userRepository).lockByTokenHash("token-hash");
         verify(userRepository).save(user);
     }
 

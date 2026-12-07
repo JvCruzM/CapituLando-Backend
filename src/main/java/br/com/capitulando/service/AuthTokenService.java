@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AuthTokenService {
@@ -55,6 +56,16 @@ public class AuthTokenService {
         authTokenRepository.save(token);
 
         return new IssuedToken(rawToken, token.getExpiresAt());
+    }
+
+    @Transactional
+    public Optional<IssuedToken> reissueVerification(User user) {
+        var purpose = AuthTokenPurpose.EMAIL_VERIFICATION;
+        if (authTokenRepository.existsByUser_IdAndPurposeAndCreatedAtAfter(user.getId(), purpose,
+                Instant.now().minusSeconds(60))) {
+            return Optional.empty();
+        }
+        return Optional.of(issue(user, purpose));
     }
 
     @Transactional

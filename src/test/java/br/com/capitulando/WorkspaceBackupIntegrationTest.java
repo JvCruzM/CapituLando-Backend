@@ -59,6 +59,39 @@ class WorkspaceBackupIntegrationTest {
         }
 
         @Test
+        void deletingLinkedChapterKeepsTimelineEventAndConvertsRecoveryToDraft() throws Exception {
+                var author = account();
+                String book = story(author);
+                String chapters = "/stories/" + book + "/chapters";
+                String chapter = request(author, post(chapters).content("{\"title\":\"Encontro\"}"), 201)
+                                .path("id").asString();
+                var event = request(author, post("/world/events").content("""
+                                {"story":{"id":"%s"},"chapter":{"id":"%s"},"title":"Conversa"}
+                                """.formatted(book, chapter)), 201);
+                request(author, put("/workspace/writing").content("""
+                                {"revision":0,"value":{"projectId":"%s","chapterId":"%s",
+                                  "chapterRevision":3,"chapterVersion":3,"type":"chapter","kind":"chapter",
+                                  "title":"Edição pendente","content":"Texto preservado"}}
+                                """.formatted(book, chapter)), 200);
+
+                request(author, delete(chapters + "/" + chapter), 204);
+                request(author, get(chapters + "/" + chapter), 404);
+                var remainingEvent = request(author, get("/world/events"), 200).get(0);
+                assertEquals(event.path("id"), remainingEvent.path("id"));
+                assertTrue(remainingEvent.path("chapter").isNull());
+                var recovery = request(author, get("/workspace"), 200).path("writing");
+                assertEquals(2, recovery.path("revision").asLong());
+                var text = recovery.path("value");
+                assertEquals(book, text.path("projectId").asString());
+                assertNull(text.path("chapterId").asString(null));
+                assertEquals(0, text.path("chapterRevision").asInt());
+                assertEquals(0, text.path("chapterVersion").asInt());
+                assertEquals("draft", text.path("type").asString());
+                assertEquals("draft", text.path("kind").asString());
+                assertEquals("Texto preservado", text.path("content").asString());
+        }
+
+        @Test
         void chapterRevisionsRejectStaleAndMissingVersionsAndSurviveBackup() throws Exception {
                 var a = account();
                 String book = story(a);

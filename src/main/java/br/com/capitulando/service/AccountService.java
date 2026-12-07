@@ -2,6 +2,7 @@ package br.com.capitulando.service;
 
 import br.com.capitulando.dto.auth.RegisterRequest;
 import br.com.capitulando.exception.AccountConflictException;
+import br.com.capitulando.exception.InvalidAuthTokenException;
 import br.com.capitulando.model.AuthTokenPurpose;
 import br.com.capitulando.model.Profile;
 import br.com.capitulando.model.User;
@@ -74,6 +75,11 @@ public class AccountService {
 
     @Transactional
     public void verifyEmail(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new InvalidAuthTokenException();
+        }
+        userRepository.lockByTokenHash(authTokenService.hash(rawToken))
+                .orElseThrow(InvalidAuthTokenException::new);
         var token = authTokenService.consume(rawToken, AuthTokenPurpose.EMAIL_VERIFICATION);
         User user = token.getUser();
         user.setEmailVerified(true);
@@ -85,6 +91,13 @@ public class AccountService {
         return userRepository.findByEmailIgnoreCase(normalizeEmail(email))
                 .filter(user -> !user.isEmailVerified())
                 .map(user -> authTokenService.issue(user, AuthTokenPurpose.EMAIL_VERIFICATION));
+    }
+
+    @Transactional
+    public Optional<AuthTokenService.IssuedToken> resendVerification(String email) {
+        return userRepository.findOneByEmailIgnoreCase(normalizeEmail(email))
+                .filter(user -> user.isActive() && !user.isEmailVerified())
+                .flatMap(authTokenService::reissueVerification);
     }
 
     @Transactional

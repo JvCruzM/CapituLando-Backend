@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import java.util.*;
 
 @Service
@@ -125,6 +126,17 @@ public class WorkspaceService {
                 if (!storyId.toString().equals(item.path("projectId").asString()))
                     filtered.add(item);
             row.setContent(mapper.writeValueAsString(filtered));
+            row.setRevision(row.getRevision() + 1);
+        }
+    }
+
+    void detachDeletedChapter(UUID owner, UUID chapterId) {
+        WorkspaceSection row = em.find(WorkspaceSection.class, owner + ":writing");
+        if (row != null && mapper.readTree(row.getContent()) instanceof ObjectNode writing
+                && chapterId.toString().equals(writing.path("chapterId").asString())) {
+            writing.putNull("chapterId").put("chapterRevision", 0).put("chapterVersion", 0)
+                    .put("kind", "draft").put("type", "draft");
+            row.setContent(mapper.writeValueAsString(writing));
             row.setRevision(row.getRevision() + 1);
         }
     }

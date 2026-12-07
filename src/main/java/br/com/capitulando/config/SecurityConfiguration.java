@@ -44,6 +44,7 @@ public class SecurityConfiguration {
                                                 .requestMatchers(
                                                                 "/auth/register",
                                                                 "/auth/verify-email",
+                                                                "/auth/resend-verification",
                                                                 "/auth/login",
                                                                 "/auth/forgot-password",
                                                                 "/auth/reset-password",

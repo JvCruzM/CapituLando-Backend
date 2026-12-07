@@ -6,8 +6,11 @@ import br.com.capitulando.model.Chapter;
 import br.com.capitulando.model.ChapterStatus;
 import br.com.capitulando.model.Profile;
 import br.com.capitulando.model.Story;
+import br.com.capitulando.model.User;
 import br.com.capitulando.repository.ChapterRepository;
 import br.com.capitulando.repository.StoryRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
@@ -40,6 +44,10 @@ class ChapterServiceTest {
         private ChapterRepository repository;
         @Mock
         private StoryRepository storyRepository;
+        @Mock
+        private EntityManager em;
+        @Mock
+        private WorkspaceService workspace;
         @InjectMocks
         private ChapterService service;
 
@@ -273,11 +281,16 @@ class ChapterServiceTest {
                 Story story = story(profileId);
                 Chapter chapter = new Chapter();
                 chapter.setId(UUID.randomUUID());
+                chapter.setStory(story);
                 when(repository.findByIdAndStoryIdAndStoryProfileId(chapter.getId(), story.getId(), profileId))
                                 .thenReturn(Optional.of(chapter));
 
                 service.delete(story.getId(), chapter.getId(), profileId);
 
+                verify(em).find(User.class, profileId, LockModeType.PESSIMISTIC_WRITE);
+                verify(em).lock(story, LockModeType.PESSIMISTIC_WRITE);
+                verify(repository).detachEvents(eq(story.getId()), eq(chapter.getId()), any(Instant.class));
+                verify(workspace).detachDeletedChapter(profileId, chapter.getId());
                 verify(repository).delete(chapter);
         }
 
@@ -293,6 +306,8 @@ class ChapterServiceTest {
                                 () -> service.delete(storyId, chapterId, profileId));
 
                 assertEquals(404, error.getStatusCode().value());
+                verify(repository, never()).detachEvents(any(), any(), any());
+                verifyNoInteractions(workspace);
                 verify(repository, never()).delete(any());
         }
 

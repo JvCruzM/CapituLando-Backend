@@ -6,6 +6,7 @@ import br.com.capitulando.dto.auth.AuthenticatedUserResponse;
 import br.com.capitulando.dto.auth.ForgotPasswordRequest;
 import br.com.capitulando.dto.auth.LoginRequest;
 import br.com.capitulando.dto.auth.RegisterRequest;
+import br.com.capitulando.dto.auth.ResendVerificationRequest;
 import br.com.capitulando.dto.auth.ResetPasswordRequest;
 import br.com.capitulando.dto.auth.VerifyEmailRequest;
 import br.com.capitulando.service.AuthenticationService;
@@ -46,6 +47,18 @@ public class AuthController {
     public ResponseEntity<AuthMessageResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
         authenticationService.verifyEmail(request.token());
         return ResponseEntity.ok(new AuthMessageResponse("Email confirmado. Você já pode entrar na sua conta."));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<AuthMessageResponse> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest request) {
+        try {
+            authenticationService.resendVerification(request.email());
+        } catch (MailException exception) {
+            LOGGER.warn("Falha ao reenviar email de confirmação.");
+        }
+        return ResponseEntity.accepted().body(new AuthMessageResponse(
+                "Se houver uma conta aguardando confirmação, você receberá um novo e-mail. Aguarde um minuto entre os pedidos."));
     }
 
     @PostMapping("/login")

@@ -5,8 +5,11 @@ import br.com.capitulando.dto.ChapterResponse;
 import br.com.capitulando.model.Chapter;
 import br.com.capitulando.model.ChapterStatus;
 import br.com.capitulando.model.Story;
+import br.com.capitulando.model.User;
 import br.com.capitulando.repository.ChapterRepository;
 import br.com.capitulando.repository.StoryRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,10 +24,15 @@ public class ChapterService {
 
     private final ChapterRepository repository;
     private final StoryRepository storyRepository;
+    private final EntityManager em;
+    private final WorkspaceService workspace;
 
-    public ChapterService(ChapterRepository repository, StoryRepository storyRepository) {
+    public ChapterService(ChapterRepository repository, StoryRepository storyRepository,
+            EntityManager em, WorkspaceService workspace) {
         this.repository = repository;
         this.storyRepository = storyRepository;
+        this.em = em;
+        this.workspace = workspace;
     }
 
     public List<ChapterResponse> findAll(UUID storyId, UUID profileId) {
@@ -83,7 +91,12 @@ public class ChapterService {
     }
 
     public void delete(UUID storyId, UUID chapterId, UUID profileId) {
-        repository.delete(findOwnedChapter(storyId, chapterId, profileId));
+        em.find(User.class, profileId, LockModeType.PESSIMISTIC_WRITE);
+        Chapter chapter = findOwnedChapter(storyId, chapterId, profileId);
+        em.lock(chapter.getStory(), LockModeType.PESSIMISTIC_WRITE);
+        repository.detachEvents(storyId, chapterId, Instant.now());
+        workspace.detachDeletedChapter(profileId, chapterId);
+        repository.delete(chapter);
     }
 
     private Story findOwnedStory(UUID storyId, UUID profileId) {

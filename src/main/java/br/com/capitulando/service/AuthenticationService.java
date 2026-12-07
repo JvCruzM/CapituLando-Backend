@@ -49,6 +49,13 @@ public class AuthenticationService {
     }
 
     @Transactional
+    public void resendVerification(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        accountService.resendVerification(normalizedEmail)
+                .ifPresent(token -> mailService.sendVerificationEmail(normalizedEmail, token.rawToken()));
+    }
+
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.email()))
                 .orElseThrow(InvalidCredentialsException::new);
