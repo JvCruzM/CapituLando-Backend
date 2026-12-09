@@ -44,7 +44,7 @@ class CharacterRelationshipServiceTest {
     private final UUID targetId = UUID.randomUUID();
 
     @ParameterizedTest(name = "nível {0} deve resultar em {1}")
-    @CsvSource(value = { "null,3", "-1,1", "4,4", "9,5" }, nullValues = "null")
+    @CsvSource(value = { "null,3", "-1,1", "4,4", "9,9", "12,10" }, nullValues = "null")
     void save_deveNormalizarTipoENivelEPersistirVinculos(Integer level, int expected) {
         var story = new Story();
         story.setId(storyId);

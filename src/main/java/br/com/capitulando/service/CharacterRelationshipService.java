@@ -94,7 +94,7 @@ public class CharacterRelationshipService {
     private void applyRequest(CharacterRelationship relationship, CharacterRelationshipRequest request) {
         relationship.setType(request.type().trim());
         relationship.setDescription(request.description());
-        relationship.setLevel(request.level() == null ? 3 : Math.max(1, Math.min(5, request.level())));
+        relationship.setLevel(request.level() == null ? 3 : Math.max(1, Math.min(10, request.level())));
     }
 
     private void validateDifferentCharacters(UUID sourceCharacterId, UUID targetCharacterId) {

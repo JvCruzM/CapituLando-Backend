@@ -135,7 +135,7 @@ public class WorkspaceService {
         if (row != null && mapper.readTree(row.getContent()) instanceof ObjectNode writing
                 && chapterId.toString().equals(writing.path("chapterId").asString())) {
             writing.putNull("chapterId").put("chapterRevision", 0).put("chapterVersion", 0)
-                    .put("kind", "draft").put("type", "draft");
+                    .put("kind", "draft").put("type", "draft").put("status", "DRAFT");
             row.setContent(mapper.writeValueAsString(writing));
             row.setRevision(row.getRevision() + 1);
         }

@@ -88,6 +88,7 @@ class WorkspaceBackupIntegrationTest {
                 assertEquals(0, text.path("chapterVersion").asInt());
                 assertEquals("draft", text.path("type").asString());
                 assertEquals("draft", text.path("kind").asString());
+                assertEquals("DRAFT", text.path("status").asString());
                 assertEquals("Texto preservado", text.path("content").asString());
         }
 
