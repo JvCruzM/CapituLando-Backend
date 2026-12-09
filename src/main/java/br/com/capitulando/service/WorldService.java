@@ -3,6 +3,7 @@ package br.com.capitulando.service;
 import br.com.capitulando.model.*;
 import jakarta.persistence.*;
 import jakarta.validation.Validator;
+import org.hibernate.Hibernate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +49,8 @@ public class WorldService {
         if (Set.of(Goal.class, Idea.class).contains(type))
             em.find(User.class, owner, LockModeType.PESSIMISTIC_WRITE);
         try {
-            Object entity = id == null ? type.getDeclaredConstructor().newInstance() : owned(type, id, owner);
+            Object entity = id == null ? type.getDeclaredConstructor().newInstance()
+                    : Hibernate.unproxy(owned(type, id, owner));
             UUID storyId = input.path("story").hasNonNull("id")
                     ? UUID.fromString(input.path("story").path("id").asString())
                     : null;
@@ -91,7 +93,9 @@ public class WorldService {
                         throw bad("Vínculo não encontrado.");
                     Field storyField = field.getType().getDeclaredField("story");
                     storyField.setAccessible(true);
-                    if (!((Story) storyField.get(target)).getId().equals(storyId))
+                    // The loaded relation can still be represented by a Hibernate proxy.
+                    Story targetStory = (Story) storyField.get(Hibernate.unproxy(target));
+                    if (targetStory == null || !targetStory.getId().equals(storyId))
                         throw bad("O vínculo deve pertencer à mesma história.");
                     if (id != null && reference.equals(id))
                         throw bad("Um registro não pode ser seu próprio vínculo.");
@@ -170,7 +174,7 @@ public class WorldService {
     }
 
     private Map<String, Object> response(Object entity) {
-        entity = org.hibernate.Hibernate.unproxy(entity);
+        entity = Hibernate.unproxy(entity);
         Map<String, Object> result = new LinkedHashMap<>();
         for (Field f : entity.getClass().getDeclaredFields()) {
             if (java.lang.reflect.Modifier.isStatic(f.getModifiers()))

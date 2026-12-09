@@ -93,6 +93,95 @@ class WorkspaceBackupIntegrationTest {
         }
 
         @Test
+        void editingWorldRecordsWithExistingLinksPreservesTheirStory() throws Exception {
+                var author = account();
+                String book = story(author);
+                String chapter = request(author, post("/stories/" + book + "/chapters")
+                                .content("{\"title\":\"Encontro\"}"), 201).path("id").asString();
+                String location = request(author, post("/world/locations").content("""
+                                {"story":{"id":"%s"},"name":"Porto"}
+                                """.formatted(book)), 201).path("id").asString();
+                String event = request(author, post("/world/events").content("""
+                                {"story":{"id":"%s"},"chapter":{"id":"%s"},"location":{"id":"%s"},
+                                  "title":"Conversa","sequenceOrder":1}
+                                """.formatted(book, chapter, location)), 201).path("id").asString();
+                String organization = request(author, post("/world/organizations").content("""
+                                {"story":{"id":"%s"},"headquartersLocation":{"id":"%s"},"name":"Guarda"}
+                                """.formatted(book, location)), 201).path("id").asString();
+                String sublocation = request(author, post("/world/locations").content("""
+                                {"story":{"id":"%s"},"parentLocation":{"id":"%s"},"name":"Cais"}
+                                """.formatted(book, location)), 201).path("id").asString();
+                String character = request(author, post("/characters").content("""
+                                {"story":{"id":"%s"},"name":"Lia"}
+                                """.formatted(book)), 201).path("id").asString();
+                String otherCharacter = request(author, post("/characters").content("""
+                                {"story":{"id":"%s"},"name":"Tomás"}
+                                """.formatted(book)), 201).path("id").asString();
+                String membership = request(author, post("/world/character-organizations").content("""
+                                {"story":{"id":"%s"},"character":{"id":"%s"},"organization":{"id":"%s"}}
+                                """.formatted(book, character, organization)), 201).path("id").asString();
+                String participation = request(author, post("/world/event-characters").content("""
+                                {"story":{"id":"%s"},"event":{"id":"%s"},"character":{"id":"%s"}}
+                                """.formatted(book, event, character)), 201).path("id").asString();
+
+                assertAll("Edições com vínculos existentes",
+                                () -> {
+                                        request(author, put("/world/events/" + event)
+                                                        .content("""
+                                                                        {"story":{"id":"%s"},"chapter":{"id":"%s"},"location":{"id":"%s"},
+                                                                          "title":"Conversa","sequenceOrder":3}
+                                                                        """
+                                                                        .formatted(book, chapter, location)),
+                                                        200);
+                                        var saved = request(author, get("/world/events?storyId=" + book), 200).get(0);
+                                        assertEquals(3, saved.path("sequenceOrder").asInt());
+                                        assertEquals(chapter, saved.path("chapter").path("id").asString());
+                                        assertEquals(location, saved.path("location").path("id").asString());
+                                },
+                                () -> {
+                                        var renamed = request(author,
+                                                        put("/world/organizations/" + organization)
+                                                                        .content("""
+                                                                                        {"headquartersLocation":{"id":"%s"},"name":"Guarda do Porto"}
+                                                                                        """
+                                                                                        .formatted(location)),
+                                                        200);
+                                        assertEquals("Guarda do Porto", renamed.path("name").asString());
+                                        assertEquals(location,
+                                                        renamed.path("headquartersLocation").path("id").asString());
+                                },
+                                () -> {
+                                        var renamed = request(author, put("/world/locations/" + sublocation).content("""
+                                                        {"parentLocation":{"id":"%s"},"name":"Cais Novo"}
+                                                        """.formatted(location)), 200);
+                                        assertEquals("Cais Novo", renamed.path("name").asString());
+                                        assertEquals(location, renamed.path("parentLocation").path("id").asString());
+                                },
+                                () -> {
+                                        var updated = request(
+                                                        author, put("/world/character-organizations/" + membership)
+                                                                        .content("""
+                                                                                        {"character":{"id":"%s"},"organization":{"id":"%s"},
+                                                                                          "role":"Capitã"}
+                                                                                        """
+                                                                                        .formatted(character,
+                                                                                                        organization)),
+                                                        200);
+                                        assertEquals("Capitã", updated.path("role").asString());
+                                        assertEquals(character, updated.path("character").path("id").asString());
+                                        assertEquals(organization, updated.path("organization").path("id").asString());
+                                },
+                                () -> {
+                                        var updated = request(author, put("/world/event-characters/" + participation)
+                                                        .content("""
+                                                                        {"event":{"id":"%s"},"character":{"id":"%s"}}
+                                                                        """.formatted(event, otherCharacter)), 200);
+                                        assertEquals(event, updated.path("event").path("id").asString());
+                                        assertEquals(otherCharacter, updated.path("character").path("id").asString());
+                                });
+        }
+
+        @Test
         void chapterRevisionsRejectStaleAndMissingVersionsAndSurviveBackup() throws Exception {
                 var a = account();
                 String book = story(a);
